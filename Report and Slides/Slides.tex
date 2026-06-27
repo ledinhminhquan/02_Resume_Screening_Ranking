@@ -1,0 +1,627 @@
+% ============================================================
+% Final Project Presentation
+% Project 02: Resume Screening and Ranking System
+% Course: CSC15012 - Applications of NLP in Industry
+% Student: Le Dinh Minh Quan - 23127460 - 23CNTThuc
+% Template: Beamer Madrid + seahorse, aspectratio=169
+% ============================================================
+
+\documentclass[10pt,aspectratio=169]{beamer}
+
+\mode<presentation>
+{
+  \usetheme{Madrid}
+  \usecolortheme{seahorse}
+  \usefonttheme{default}
+  \setbeamertemplate{navigation symbols}{}
+  \setbeamertemplate{caption}[numbered]
+  \setbeamertemplate{footline}[frame number]
+}
+
+% ---- Packages ----
+\usepackage[english]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, shadows}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!10},
+  keywordstyle=\color{blue},
+  commentstyle=\color{green!60!black},
+  stringstyle=\color{red!70!black},
+  showstringspaces=false,
+  tabsize=2
+}
+
+% ---- HCMUS LOGO ----
+% Upload logo_hcmus.png to Overleaf to display the logo (top-right of every slide).
+% If the file is missing, no logo is shown (no error).
+\IfFileExists{logo_hcmus.png}{\logo{\includegraphics[height=0.7cm]{logo_hcmus.png}}}{}
+
+% ---- TITLE METADATA ----
+\title[Project 02: Resume Screening \& Ranking]{Project 02: Resume Screening and Ranking}
+\subtitle{An Agentic NLP System for Recruiter Decision Support}
+\author[Le Dinh Minh Quan]{Le Dinh Minh Quan \\ \small ID: 23127460 -- Class: 23CNTThuc}
+\institute[HCMUS]{Vietnam National University Ho Chi Minh City \\ University of Science -- Faculty of Information Technology \\ \small Course: CSC15012 -- Applications of NLP in Industry}
+\date{2026}
+
+\begin{document}
+
+% ============================================================
+% SLIDE 1: TITLE
+% ============================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ============================================================
+% SLIDE 2: OUTLINE
+% ============================================================
+\begin{frame}{Outline}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+  \item Business Problem \& Motivation
+  \item Proposed NLP Solution \& Success Metrics
+  \item System / Deployment Architecture
+  \item Repository \& Tech Stack
+  \item Data Overview
+  \item Training Workflow (Autopilot)
+  \item Model Selection \& Results
+  \item Error Analysis \& Trade-offs
+\end{enumerate}
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+  \setcounter{enumi}{8}
+  \item Agentic Component (5 decision points)
+  \item Agent Example Interactions
+  \item Deployment \& Endpoints
+  \item Monitoring \& Continual Learning
+  \item Privacy, Robustness \& Fairness
+  \item Key Takeaways \& Future Work
+  \item Resources \& Thank You
+\end{enumerate}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 3: BUSINESS PROBLEM & MOTIVATION
+% ============================================================
+\begin{frame}{1. Business Problem \& Motivation}
+\begin{block}{Context}
+Recruiters face hundreds of resumes per requisition. Manual screening is slow, inconsistent, and -- because hiring is \textbf{high-risk under the EU AI Act} -- exposed to bias and compliance risk.
+\end{block}
+
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Pain points}
+\begin{itemize}
+  \item Throughput cost (recruiter-hours)
+  \item Inconsistent, non-reproducible decisions
+  \item Bias / disparate-impact \& legal risk
+  \item Brittle keyword filters miss synonyms
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Stakeholders}
+\begin{itemize}
+  \item Recruiters / hiring teams
+  \item Candidates (esp.\ those filtered out)
+  \item HR compliance / Trust \& Safety
+  \item Developers / ATS integrators
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.15cm}
+\scriptsize \textbf{Core ethical asymmetry}: one wrong \texttt{REJECT} costs a candidate everything -- and a biased model produces it \emph{systematically and at scale}.
+\end{frame}
+
+% ============================================================
+% SLIDE 4: PROPOSED NLP SOLUTION + SUCCESS METRICS
+% ============================================================
+\begin{frame}{2. Proposed NLP Solution \& Success Metrics}
+\begin{block}{Solution}
+A recruiter-facing engine that ranks $N$ resumes vs one JD: \texttt{parse $\rightarrow$ classify $\rightarrow$ extract skills $\rightarrow$ rank $\rightarrow$ gap $\rightarrow$ decide}, wrapped in a deterministic agent. CPU-runnable, zero paid API by default.
+\end{block}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Type} & \textbf{Metric} & \textbf{Target} \\
+\midrule
+Business & Adverse-impact ratio (4/5ths) & $\geq$ 0.80 (gating) \\
+Business & REVIEW rate (defer to human) & Bounded, not dominant \\
+Technical & Classification macro-F1 (headline) & Beat TF-IDF floor by margin \\
+Technical & Ranking NDCG@10 / MRR & Improve over no-rerank \\
+Technical & \texttt{/screen} latency (CPU) & $\sim$150--350 ms \\
+Technical & \texttt{/match} 100 resumes (CPU) & $\sim$2--5 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\scriptsize Headline is \textbf{macro-F1}, never accuracy (both labelled sets are imbalanced; fit set $\approx$50\% \texttt{No Fit}). Adverse-impact is a \emph{gating} business metric.
+\end{frame}
+
+% ============================================================
+% SLIDE 5: SYSTEM / DEPLOYMENT ARCHITECTURE (TikZ)
+% ============================================================
+\begin{frame}{3. System / Deployment Architecture}
+\centering
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.3cm,
+  box/.style={rectangle, draw=black!60, rounded corners=3pt, thick,
+             text width=2.9cm, minimum height=1.3cm, align=center,
+             inner sep=4pt, font=\scriptsize, drop shadow},
+  uibox/.style={box, fill=green!18},
+  apibox/.style={box, fill=blue!18},
+  agentbox/.style={box, fill=orange!18},
+  modelbox/.style={box, fill=purple!12},
+  storebox/.style={box, fill=gray!15},
+  userbox/.style={box, fill=gray!18, text width=2.2cm, minimum height=0.9cm},
+  arrow/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[userbox] (user) {\textbf{Recruiter}\\{\tiny browser / ATS}};
+\node[uibox, right=of user] (gr) {\textbf{Gradio UI}\\{\tiny single / batch tabs}};
+\node[apibox, right=of gr] (api) {\textbf{FastAPI}\\{\tiny /health /parse /classify}\\{\tiny /match /screen /batch}};
+\node[agentbox, below=of api] (agent) {\textbf{Agent (FSM)}\\{\tiny 5 tools + policy}\\{\tiny Rule | LLM brain}};
+\node[modelbox, below=of agent] (models) {\textbf{Model singletons}\\{\tiny ModernBERT cls}\\{\tiny bge-base + reranker}\\{\tiny jobbert skills}};
+\node[storebox, right=of models] (reg) {\textbf{Registry}\\{\tiny name@semver}\\{\tiny pinned SHA}};
+\node[storebox, right=of agent] (faiss) {\textbf{FAISS}\\{\tiny + embed cache}};
+
+\draw[arrow] (user) -- node[above,font=\tiny]{HTTPS} (gr);
+\draw[arrow] (gr) -- node[above,font=\tiny]{mount} (api);
+\draw[arrow] (api) -- node[right,font=\tiny]{orchestrate} (agent);
+\draw[arrow] (agent) -- node[right,font=\tiny]{tools} (models);
+\draw[arrow] (models) -- node[above,font=\tiny]{load@boot} (reg);
+\draw[arrow] (agent.east) -- node[above,font=\tiny]{retrieve} (faiss.west);
+\node[draw=black!40, dashed, rounded corners, fit=(api)(agent)(models)(faiss), inner sep=8pt] {};
+\end{tikzpicture}%
+}
+
+\vspace{0.15cm}
+\scriptsize \textbf{One Docker process, one port 7860}: Gradio UI mounted under FastAPI; models loaded once into singletons (biggest latency lever); JD embedded once, resumes via FAISS ANN top-K $\rightarrow$ reranked.
+\end{frame}
+
+% ============================================================
+% SLIDE 6: REPOSITORY & TECH STACK
+% ============================================================
+\begin{frame}[fragile]{4. Repository Structure \& Tech Stack}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\textbf{GitHub repo} (public, MIT) \\
+\scriptsize \url{https://github.com/ledinhminhquan/02_Resume_Screening_Ranking}
+
+\vspace{0.1cm}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+02_Resume_Screening_Ranking/
+|-- src/resume_screener/
+|   |-- data/         # load, parse, PII, samples
+|   |-- models/       # cls, TF-IDF, ranker, skill ext
+|   |-- training/     # train, tune, evaluate
+|   |-- agent/        # AgentState, 5 tools, policy
+|   |-- api/          # FastAPI + Gradio UI
+|   |-- analysis/     # error, fairness, latency
+|   |-- monitoring/   # prediction logs + drift (PSI)
+|   |-- automation/   # one-button autopilot
+|   +-- grading/      # rubric self-check
+|-- configs/   docs/   tests/   notebooks/
+|-- deploy/    scripts/   sample_data/
+|-- Dockerfile, docker-compose.yml, Makefile
++-- README.md, pyproject.toml, LICENSE (MIT)
+\end{lstlisting}
+\end{column}
+\begin{column}{0.45\textwidth}
+\textbf{Tech stack}
+\begin{itemize}\scriptsize
+  \item Python 3.12, Git + GitHub
+  \item PyTorch, Transformers, Datasets
+  \item \textbf{ModernBERT-base/large} (cls)
+  \item \textbf{bge-base} + \textbf{bge-reranker-v2-m3}
+  \item jobbert skill/knowledge + gazetteer
+  \item TF-IDF + LogReg (floor)
+  \item PyMuPDF / pdfplumber / Tesseract
+  \item Presidio (PII), bias-blind scoring
+  \item FastAPI + Uvicorn, Gradio
+  \item FAISS ANN, Optuna, MLflow/W\&B
+  \item Docker + HF Space (port 7860)
+  \item NVIDIA H100 (train); CPU (serve)
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 7: DATA OVERVIEW
+% ============================================================
+\begin{frame}{5. Data Overview (all verified on HF Hub)}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\textbf{Three datasets} (no large data committed; seed=42 stratified splits)
+\begin{itemize}\scriptsize
+  \item \texttt{opensporks/resumes}: 2,484 rows, 24 categories, \textbf{CC0-1.0}; 80/10/10 + 5-fold CV
+  \item \texttt{cnamuangtoun/...fit}: 8,725 (train 6,241 / test 1,884), 3-cls \texttt{No/Potential/Good Fit}, \textbf{license NOT declared} $\triangle$
+  \item \texttt{jjzha/skillspan}: 11,542 (4,800/3,174/3,569), BIO token-class, \textbf{CC-BY-4.0} (attribution)
+\end{itemize}
+
+\vspace{0.1cm}
+\textbf{Preprocessing}
+\begin{itemize}\scriptsize
+  \item Tiered parsing; section segmentation (no ``name = first line'')
+  \item Long context: \texttt{max\_length=4096} (no naive 512-truncation)
+  \item Presidio PII redaction; class-weighted loss for imbalance
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{License flag $\triangle$}
+\scriptsize The fit dataset has \textbf{no declared license} -- the \emph{single} caveat in the stack. Research / fine-tune only; \textbf{flag before redistribution or production}.
+\end{block}
+\scriptsize All \emph{model} licenses are MIT / Apache-2.0 -- no production blockers (PyMuPDF AGPL-3.0 is swappable for pdfplumber in closed builds).
+
+\vspace{0.1cm}
+\textbf{Why macro-F1, not accuracy}: the fit set is $\approx$50\% \texttt{No Fit} and the 24-class set is long-tailed, so accuracy would hide minority-class collapse.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 8: TRAINING WORKFLOW (AUTOPILOT)
+% ============================================================
+\begin{frame}{6. Training Workflow -- One-Button H100 Autopilot}
+\centering
+\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.16cm,
+  step/.style={rectangle, draw=black!60, rounded corners=2pt, thick,
+              minimum width=11.8cm, minimum height=0.52cm, align=center, font=\scriptsize},
+  setup/.style={step, fill=gray!15},
+  train/.style={step, fill=orange!15},
+  eval/.style={step, fill=blue!15},
+  deploy/.style={step, fill=green!15},
+  arrow/.style={-{Stealth[length=1.8mm]}, thick}
+]
+\node[setup] (s1) {\textbf{1. Setup}: auto-detect GPU, mount Drive, redirect \texttt{HF\_HOME}, Colab-safe deps (never reinstall torch)};
+\node[setup, below=of s1] (s2) {\textbf{2. Data}: download 3 datasets; stratified splits (seed=42, 80/10/10 + 5-fold CV)};
+\node[train, below=of s2] (s3) {\textbf{3. Baselines}: TF-IDF + LogReg/SVC + cosine retrieval (the floor to beat)};
+\node[train, below=of s3] (s4) {\textbf{4. Fine-tune}: ModernBERT (24-cls + 3-cls fit), bf16, class-weighted; bge bi-encoder + reranker};
+\node[train, below=of s4] (s5) {\textbf{5. Tuning}: RandomizedSearchCV (baseline) + Optuna (transformer, pruned on val macro-F1)};
+\node[eval, below=of s5] (s6) {\textbf{6. Evaluation}: macro-F1 (5-fold mean$\pm$std), NDCG@10/MAP/MRR, length-stratified slices};
+\node[eval, below=of s6] (s7) {\textbf{7. Analysis}: SHAP error analysis + latency benchmark + fairness (slices, name-swap, ablation)};
+\node[deploy, below=of s7] (s8) {\textbf{8. Auto-gen} report PDF + slides PPTX + charts};
+\node[deploy, below=of s8] (s9) {\textbf{9. Submission bundle} + rubric self-check (\texttt{grading\_checklist.json})};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8,s8/s9}
+  \draw[arrow] (\a) -- (\b);
+\end{tikzpicture}%
+}
+
+\vspace{0.1cm}
+\scriptsize \textbf{Resume-safe} on Colab H100: checkpoints on Drive + \texttt{get\_last\_checkpoint} survive disconnects. Rollout order ensures every neural component is justified against a measured floor.
+\end{frame}
+
+% ============================================================
+% SLIDE 9: MODEL SELECTION & RESULTS
+% ============================================================
+\begin{frame}{7. Model Selection \& Results}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\textbf{Projected macro-F1} (24-cls) -- \emph{targets, not measured}
+\begin{table}[h]
+\centering\scriptsize
+\begin{tabular}{lc}
+\toprule
+\textbf{Model} & \textbf{Macro-F1 (proj.)} \\
+\midrule
+TF-IDF + LogReg (floor) & $\sim$0.62 \\
+DeBERTa-v3-base (chunked) & $\sim$0.73 \\
+ModernBERT-base & $\sim$0.76 \\
+\textbf{ModernBERT-large (4096)} & \textbf{$\sim$0.78} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\scriptsize \textbf{Ranking (proj.)}: \texttt{bge-base}+\texttt{bge-reranker} NDCG@10 $\sim$0.80 / MRR $\sim$0.76 vs TF-IDF cosine $\sim$0.55 / $\sim$0.50.
+
+\vspace{0.1cm}
+\scriptsize \textit{Verified offline}: dataset \& model IDs, schemas, splits, param counts, licenses (live on HF Hub) + agent decision traces. Headline numbers come from the real Colab H100 run.
+\end{column}
+\begin{column}{0.46\textwidth}
+\IfFileExists{eval_comparison.png}{
+\includegraphics[width=\textwidth]{eval_comparison.png}\\
+\tiny Auto-generated by the autopilot
+}{
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=5.6cm, height=4.2cm,
+  ymin=0, ymax=1.0,
+  symbolic x coords={TF-IDF, DeBERTa, MB-base, MB-large},
+  xtick=data, x tick label style={rotate=30,anchor=east,font=\tiny},
+  ylabel={macro-F1 (proj.)},
+  ylabel style={font=\tiny}, yticklabel style={font=\tiny},
+  bar width=10pt, enlarge x limits=0.18,
+  nodes near coords, every node near coord/.append style={font=\tiny},
+  ytick={0,0.2,0.4,0.6,0.8,1.0}
+]
+\addplot[fill=blue!55] coordinates {(TF-IDF,0.62) (DeBERTa,0.73) (MB-base,0.76) (MB-large,0.78)};
+\end{axis}
+\end{tikzpicture}\\
+\tiny Projected targets -- replaced by measured 5-fold CV at training time
+}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 10: ERROR ANALYSIS & TRADE-OFFS
+% ============================================================
+\begin{frame}{8. Error Analysis \& Trade-offs}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Error analysis}
+\begin{itemize}\small
+  \item Confusion pairs (24-class matrix)
+  \item \textbf{Length-stratified} error: validates the ModernBERT long-context bet ($>$512 tokens)
+  \item Slice metrics: per-category / per-length / per-fit-class
+  \item \textbf{SHAP} attributions (HR-compliance explainability)
+  \item Ranking failure review $\rightarrow$ hard-negative mining
+  \item Manual audit of every CLARIFY trigger
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Trade-offs}
+\begin{itemize}\small
+  \item \textbf{Accuracy vs speed}: TF-IDF on the latency path, neural for the headline; GPU/ONNX if needed
+  \item \textbf{Recall vs precision}: bi-encoder recall + cross-encoder rerank precision
+  \item \textbf{Complexity vs maintainability}: pretrained skill extractor + rule gazetteer; rule agent default
+  \item \textbf{Size vs deployability}: ModernBERT-base default, -large opt-in -- a config switch, not a redeploy
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.1cm}
+\scriptsize Every neural component must \textbf{beat a measured baseline} to justify its latency and maintenance cost.
+\end{frame}
+
+% ============================================================
+% SLIDE 11: AGENTIC COMPONENT (5 DECISION POINTS)
+% ============================================================
+\begin{frame}{9. Agentic Component -- 5 Decision Points}
+\centering
+\resizebox{0.86\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.18cm,
+  step/.style={rectangle, draw=black!60, rounded corners=2pt, thick,
+              text width=11cm, minimum height=0.5cm, align=center, font=\scriptsize, inner sep=3pt},
+  tool/.style={step, fill=purple!12},
+  dec/.style={step, fill=red!12},
+  term/.style={step, fill=green!15},
+  arrow/.style={-{Stealth[length=1.8mm]}, thick}
+]
+\node[tool] (parse) {\textbf{ParserTool} $\rightarrow$ \texttt{\{text, ok\}}};
+\node[dec, below=of parse] (d1) {\textbf{D1 Parse gate}: \texttt{not ok} or \texttt{len<MIN\_CHARS} $\rightarrow$ \texttt{CLARIFY} (stop)};
+\node[tool, below=of d1] (cls) {\textbf{ClassifierTool} $\rightarrow$ \texttt{\{category, confidence, topk\}}};
+\node[dec, below=of cls] (d2) {\textbf{D2 Route (DP1)}: \texttt{(category, confidence)} $\rightarrow$ matcher weights + gazetteer; margin$<\delta$ flags low-conf};
+\node[tool, below=of d2] (m) {\textbf{SkillExtractor} (resume+JD) $\rightarrow$ \textbf{Matcher} (bge-base + FAISS $\rightarrow$ reranker, fused score)};
+\node[dec, below=of m] (d3) {\textbf{D3 Gap severity}: \texttt{GapAnalysisTool} $\rightarrow$ any critical gap? (feeds policy)};
+\node[dec, below=of d3] (d4) {\textbf{D4 Policy (DP2)}: \texttt{(score, conf, gaps)} $\rightarrow$ \texttt{SHORTLIST} / \texttt{REJECT} / \texttt{REVIEW}};
+\node[dec, below=of d4] (d5) {\textbf{D5 Clarify (DP3)}: \texttt{conf < CONF\_LOW} or uncertainty $\rightarrow$ targeted \texttt{CLARIFY} questions};
+\node[term, below=of d5] (ret) {\textbf{Return} \texttt{AgentState} (action + score + gaps + rationale + \texttt{ToolTrace[]} + \texttt{model\_versions})};
+\foreach \a/\b in {parse/d1,d1/cls,cls/d2,d2/m,m/d3,d3/d4,d4/d5,d5/ret}
+  \draw[arrow] (\a) -- (\b);
+\end{tikzpicture}%
+}
+
+\vspace{0.1cm}
+\scriptsize \textbf{Deterministic FSM} (5 tools, uniform \texttt{run()->dict}, never raises past orchestrator). \textbf{Multi-step reasoning} (D2,D5), \textbf{tool usage} (5 tools), \textbf{decision-making} on model outputs (D1--D5). Rule brain default (CPU, zero API) | LLM brain optional. \textbf{Never auto-rejects irreversibly.}
+\end{frame}
+
+% ============================================================
+% SLIDE 12: AGENT EXAMPLE INTERACTIONS
+% ============================================================
+\begin{frame}[fragile]{10. Agent Example Interactions (JD: Senior Backend Engineer)}
+\textbf{Candidate A $\rightarrow$ SHORTLIST}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+classifier: {category: INFORMATION-TECHNOLOGY, conf: 0.93}
+matcher   : {score: 0.86, components: {sem:0.88, skill:0.92, exp:0.70}}, gaps: []
+D4 policy : 0.86 >= 0.78 AND no critical gaps ; overall_confidence = 0.91
+=> SHORTLIST  "All 5 required skills present + redis bonus. No critical gaps."
+\end{lstlisting}
+
+\textbf{Candidate B $\rightarrow$ REVIEW (agent does NOT auto-reject)}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+skills    : [python, flask, mysql, docker]
+matcher   : {score: 0.64}, gaps: [fastapi(med), postgresql(med), aws(high)]
+D4 policy : 0.40 <= 0.64 < 0.78 -> mid-band ; conf = 0.74
+=> REVIEW  "Adjacent skills (flask~fastapi, mysql~postgresql); aws missing. Defer to human."
+\end{lstlisting}
+
+\textbf{Candidate C $\rightarrow$ CLARIFY (all decision points fire)}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+parser : "2 image-only pages, OCR low-conf"
+classifier: {ENGINEERING:0.49, IT:0.44}  -> D2 margin 0.05 < delta (ambiguous)
+D4/D5  : overall_confidence 0.46 < CONF_LOW 0.55 -> CLARIFY
+=> 3 targeted questions: re-upload text PDF? Eng vs IT? 'k8s' = Kubernetes? AWS?
+\end{lstlisting}
+\end{frame}
+
+% ============================================================
+% SLIDE 13: DEPLOYMENT & ENDPOINTS
+% ============================================================
+\begin{frame}{11. Deployment -- Four Formats, One Codebase}
+\textbf{Deployment formats delivered}
+\begin{itemize}\small
+  \item \textbf{REST API} (FastAPI): \texttt{/health /parse /classify /match /screen /batch /metrics}
+  \item \textbf{Web demo} (Gradio): \emph{Single screen} + \emph{Batch rank vs JD} tabs, port 7860
+  \item \textbf{CLI}: \texttt{resume-screener screen|match|classify|train|autopilot ...}
+  \item \textbf{Batch}: async \texttt{POST /batch} worker for high-volume offline screening
+\end{itemize}
+
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Latency targets (CPU)}
+\begin{table}[h]
+\centering\scriptsize
+\begin{tabular}{lc}
+\toprule
+\textbf{Stage} & \textbf{Target} \\
+\midrule
+Parse (PDF) & 20--60 ms \\
+Classify (TF-IDF) & 5--15 ms \\
+Skill extract & 30--80 ms \\
+\textbf{/screen end-to-end} & \textbf{$\sim$150--350 ms} \\
+\textbf{/match, 100 resumes} & \textbf{$\sim$2--5 s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Production discipline}
+\begin{itemize}\scriptsize
+  \item Models as \textbf{singletons} (biggest latency lever)
+  \item JD embedded once; FAISS ANN + batched encode
+  \item \textbf{Docker / HF Space}, weights baked at pinned SHA
+  \item Registry \texttt{name@semver}; rollback = config change
+  \item Versioned thresholds (\texttt{policy@1.1}); shadow/canary
+  \item Default = CPU, rule agent, \textbf{zero secrets}
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.05cm}
+\scriptsize \textbf{Deployable} (API + UI + Docker + Colab autopilot); not bound to a permanent live URL -- ``deployment'' = the delivered runnable capability.
+\end{frame}
+
+% ============================================================
+% SLIDE 14: MONITORING & CONTINUAL LEARNING
+% ============================================================
+\begin{frame}{12. Monitoring \& Continual Learning}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Detect (3 layers)}
+\begin{itemize}\scriptsize
+  \item \textbf{L1 Input drift} (label-free): PSI/KL/MMD on \texttt{bge-base} embeddings ($>$0.25 = act)
+  \item \textbf{L2 Output drift} (label-free): PSI/KL on category histogram + action mix
+  \item \textbf{L3 Performance}: rolling macro-F1 on recruiter feedback $\rightarrow$ retrain trigger
+\end{itemize}
+\scriptsize \textbf{REVIEW-rate} is the canary -- first human-visible symptom of drift.
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Collect $\rightarrow$ retrain $\rightarrow$ promote}
+\begin{enumerate}\scriptsize
+  \item Gold loop: recruiter overrides \emph{are} labels (confirm/override/re-tag)
+  \item Silver loop: prediction logs $\rightarrow$ active learning (low-conf, near-threshold)
+  \item \textbf{Champion/challenger}: promote only if beats champion macro-F1 \& no regression
+  \item Shadow $\rightarrow$ canary $\rightarrow$ promote (semver bump); rollback = config flip
+  \item Anti-forgetting: mix frozen base sets; fixed reference test set
+\end{enumerate}
+\end{column}
+\end{columns}
+
+\vspace{0.1cm}
+\centering
+\scriptsize Drift backend (\texttt{evidently}/\texttt{alibi-detect} style) over logged embeddings; metrics at \texttt{GET /metrics} (Prometheus). \textbf{Gazetteer = training-free fast path} for skill-vocabulary drift.
+\end{frame}
+
+% ============================================================
+% SLIDE 15: PRIVACY, ROBUSTNESS & FAIRNESS
+% ============================================================
+\begin{frame}{13. Privacy, Robustness \& Fairness}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Privacy} (EU AI Act high-risk)
+\begin{itemize}\scriptsize
+  \item Presidio + regex redaction at \textbf{2 boundaries} (pre-storage \& pre-LLM); logs store redacted only
+  \item \textbf{Bias-blind scoring}: strip name/gender/age/school before the encoder
+  \item Consent + retention/auto-delete + encryption; API-key/JWT (no hard-coded creds)
+  \item Local-LLM (Ollama) path: resumes never leave the org
+\end{itemize}
+\textbf{Robustness}
+\begin{itemize}\scriptsize
+  \item OCR/parse noise $\rightarrow$ \texttt{PARSE\_EMPTY} guard $\rightarrow$ \texttt{CLARIFY}
+  \item Keyword stuffing $\rightarrow$ semantic + canonical skill, density flag $\rightarrow$ \texttt{REVIEW}
+  \item Prompt injection $\rightarrow$ rule default no LLM; LLM never scores
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Fairness} (no real demographics $\rightarrow$ surrogates)
+\begin{table}[h]
+\centering\scriptsize
+\begin{tabular}{lcc}
+\toprule
+\textbf{Condition} & \textbf{Min AIR} & \textbf{Flip rate} \\
+\midrule
+A -- Raw & 0.74 $\times$ & 0.061 \\
+\textbf{B -- Bias-blind} & \textbf{0.88} $\checkmark$ & \textbf{0.009} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\scriptsize \textbf{Projected/synthetic} (name-swap protocol), not measured -- defines the report schema.
+
+\vspace{0.05cm}
+\scriptsize \textbf{4/5ths rule}: $\text{AIR}(g)=\text{SR}(g)/\max_h \text{SR}(h)$; $<0.80$ blocks release. Counterfactual name-swap + bias-blind A/B over the \emph{same} pipeline the API serves. \textbf{Human-in-the-loop is the backstop} -- never auto-reject.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 16: KEY TAKEAWAYS & FUTURE WORK
+% ============================================================
+\begin{frame}{14. Key Takeaways \& Future Work}
+\textbf{Key takeaways}
+\begin{itemize}\small
+  \item Complete recruiter-facing NLP system: \texttt{parse $\rightarrow$ classify $\rightarrow$ extract $\rightarrow$ rank $\rightarrow$ gap $\rightarrow$ decide}
+  \item Trainable core (ModernBERT + bge retrieve-then-rerank + jobbert skills) vs mandatory TF-IDF floor -- every neural component earns its slot
+  \item Deterministic, auditable \textbf{agent} with \textbf{5 decision points (D1--D5)}; defers to humans, never auto-rejects irreversibly
+  \item \textbf{4 deployment formats} (API / UI / CLI / batch) + Docker / HF Space + one-button H100 autopilot; CPU-runnable, zero paid API
+  \item First-class privacy \& fairness (Presidio, bias-blind, 4/5ths gate, name-swap) for EU AI Act high-risk
+  \item All dataset \& model IDs / schemas / splits / licenses / param counts verified live; the one license caveat (fit dataset) is flagged
+\end{itemize}
+
+\textbf{Future work}
+\begin{enumerate}\small
+  \item Active learning from the recruiter-feedback gold loop
+  \item Long-context retrieval (bge-m3 / gte-large, 8192 ctx); ESCO-linked skill taxonomy end-to-end
+  \item Token-level explainability via an \texttt{/explain} endpoint
+  \item Real adverse-impact audit on consented applicant-flow data; Grafana drift dashboard + canary A/B
+\end{enumerate}
+\end{frame}
+
+% ============================================================
+% SLIDE 17: RESOURCES & THANK YOU
+% ============================================================
+\begin{frame}{15. Resources \& Thank You}
+\begin{block}{Source code (public, MIT)}
+\centering
+\large \textbf{\url{https://github.com/ledinhminhquan/02_Resume_Screening_Ranking}}
+\end{block}
+
+\textbf{Datasets \& models (Hugging Face)}
+\begin{itemize}\scriptsize
+  \item \textbf{Datasets}: \texttt{opensporks/resumes} (CC0) $\cdot$ \texttt{cnamuangtoun/resume-job-description-fit} (license undeclared) $\cdot$ \texttt{jjzha/skillspan} (CC-BY-4.0)
+  \item \textbf{Models}: \texttt{answerdotai/ModernBERT-base/-large} $\cdot$ \texttt{BAAI/bge-base-en-v1.5} $\cdot$ \texttt{BAAI/bge-reranker-v2-m3} $\cdot$ \texttt{jjzha/jobbert\_skill\_extraction}
+  \item \textbf{Training}: \texttt{notebooks/Resume\_Screener\_Colab\_Training\_H100\_AUTOPILOT.ipynb} (one-button H100 autopilot)
+  \item \textbf{Deploy}: \texttt{Dockerfile} + \texttt{docker-compose.yml} + \texttt{deploy/README\_HF\_SPACE.md} (Docker SDK, port 7860)
+\end{itemize}
+
+\vspace{0.3cm}
+\centering
+\Large\textbf{Thank you for your attention!}\\[0.2cm]
+\normalsize Le Dinh Minh Quan -- 23127460 -- 23CNTThuc \\
+\small CSC15012 -- Applications of NLP in Industry -- 2026
+\end{frame}
+
+\end{document}

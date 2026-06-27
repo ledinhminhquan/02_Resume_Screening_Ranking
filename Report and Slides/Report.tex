@@ -1,0 +1,937 @@
+% ============================================================
+% FINAL PROJECT REPORT - ENGLISH VERSION
+% Project 02: Resume Screening and Ranking System
+% Course: CSC15012 - Applications of NLP in Industry
+% Student: Le Dinh Minh Quan - 23127460 - 23CNTThuc
+% ============================================================
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{left=2.3cm, right=2.3cm, top=2.5cm, bottom=2.5cm}
+\usepackage{setspace}
+\setstretch{1.25}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue, breaklinks=true}
+\usepackage{xurl}
+\usepackage{seqsplit}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, shadows}
+
+% --- Make long inline code / paths break gracefully ---
+\sloppy
+\tolerance=2000
+\emergencystretch=3em
+\hbadness=10000
+\setlength{\parskip}{0.15em}
+
+% Helper for breakable monospaced paths
+\newcommand{\bpath}[1]{\seqsplit{#1}}
+\newcommand{\btt}[1]{\texttt{\seqsplit{#1}}}
+
+% New column type for tabularx: left-aligned and ragged-right with breaking
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!10},
+  keywordstyle=\color{blue},
+  commentstyle=\color{green!60!black},
+  stringstyle=\color{red!70!black},
+  showstringspaces=false,
+  tabsize=2
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small CSC15012 -- Final Project Report}
+\fancyhead[R]{\small Le Dinh Minh Quan -- 23127460}
+\fancyfoot[C]{\thepage}
+
+% ============================================================
+\begin{document}
+
+% --- TITLE PAGE ---
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+
+% HCMUS LOGO: upload logo_hcmus.png to Overleaf to display the logo here.
+\IfFileExists{logo_hcmus.png}{\includegraphics[width=3.5cm]{logo_hcmus.png}\\[0.5cm]}{}
+
+{\large \textbf{VIETNAM NATIONAL UNIVERSITY HO CHI MINH CITY}}\\[0.3cm]
+{\Large \textbf{UNIVERSITY OF SCIENCE}}\\[0.3cm]
+{\large Faculty of Information Technology}\\[1.5cm]
+
+{\LARGE \textbf{FINAL PROJECT REPORT}}\\[0.5cm]
+{\large Course: \textbf{CSC15012 -- Applications of Natural Language\\ Processing in Industry}}\\[1.5cm]
+
+{\Large \textbf{Project 02:}}\\[0.3cm]
+{\Large \textbf{Resume Screening and Ranking}}\\[0.3cm]
+{\large An Agentic NLP System for Recruiter Decision Support}\\[2cm]
+
+\begin{tabular}{ll}
+\textbf{Student:} & Le Dinh Minh Quan \\
+\textbf{Student ID:} & 23127460 \\
+\textbf{Class:} & 23CNTThuc \\
+\end{tabular}
+
+\vfill
+{\large Ho Chi Minh City, 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Introduction}
+% ============================================================
+
+Recruiting teams routinely face hundreds of applications per open requisition. Reading every resume by hand is slow, inconsistent, and -- because hiring is legally a \textbf{high-risk} application of AI -- exposed to bias and compliance risk. This project implements a complete, production-oriented \textbf{Resume Screening and Ranking} system that ranks $N$ candidate resumes against one job description (JD) and produces an auditable, evidence-cited decision for each candidate.
+
+The system is built around a single agentic spine:
+\begin{center}
+\texttt{parse $\rightarrow$ classify $\rightarrow$ extract skills $\rightarrow$ rank vs JD $\rightarrow$ gap analysis $\rightarrow$ decide}
+\end{center}
+wrapped in a \textbf{deterministic state-machine agent} (with an optional LLM brain) that emits one of four recruiter-facing actions: \texttt{SHORTLIST} / \texttt{REVIEW} / \texttt{REJECT} / \texttt{CLARIFY}. The end-to-end deliverable includes:
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item A trainable NLP core (ModernBERT classifier + BGE retrieve-then-rerank ranker + token-classification skill extractor) measured against a mandatory \textbf{TF-IDF + Logistic Regression} baseline.
+  \item An agentic decision layer that reasons over the models' own intermediate outputs at several explicit decision points and never auto-rejects a person irreversibly.
+  \item Production deployment surfaces: a \textbf{FastAPI REST API}, a \textbf{Gradio} demo UI, a \textbf{CLI}, an async \textbf{batch} worker, and \textbf{Docker} / Hugging Face Space packaging.
+  \item A one-button \textbf{autopilot} pipeline that trains, evaluates, benchmarks, and auto-generates the report and slides, plus a continual-learning + monitoring design and a fairness/privacy harness built for EU AI Act high-risk obligations.
+\end{itemize}
+
+The system runs \textbf{fully on CPU with zero paid APIs} by default (TF-IDF baseline + gazetteer + sentence-transformer ranker + rule-based agent) and transparently upgrades to fine-tuned ModernBERT/BGE models and an LLM orchestrator when those are available.
+
+\textbf{Project Resources (public):}
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{GitHub repository (source code):} \url{https://github.com/ledinhminhquan/02_Resume_Screening_Ranking}
+  \item \textbf{Training notebook:} \texttt{notebooks/Resume\_Screener\_Colab\_Training\_H100\_AUTOPILOT.ipynb} (one-button H100 Colab autopilot, in the repo)
+  \item \textbf{Datasets (Hugging Face):} \texttt{opensporks/resumes}, \texttt{cnamuangtoun/resume-job-description-fit}, \texttt{jjzha/skillspan}
+  \item \textbf{Models (Hugging Face):} \texttt{answerdotai/ModernBERT-base/-large}, \texttt{BAAI/bge-base-en-v1.5}, \texttt{BAAI/bge-reranker-v2-m3}, \texttt{jjzha/jobbert\_skill\_extraction}
+\end{itemize}
+
+\noindent\textit{Deployment honesty note:} the system is fully \emph{deployable} -- it ships a REST API, a Gradio UI, a Docker image, a Hugging Face Space (Docker SDK) recipe, and a Colab autopilot -- but it is not currently bound to a permanent live public URL. Throughout this report, ``deployment'' refers to the delivered, runnable API/UI/Docker/Colab capability.
+
+% ============================================================
+\section{Business Problem Definition}
+% ============================================================
+
+\subsection{Context and Motivation}
+
+Talent-acquisition teams operate under three pressures that scale badly with applicant volume:
+\begin{itemize}
+  \item \textbf{Throughput cost}: more applications require more recruiter-hours of manual reading.
+  \item \textbf{Inconsistency}: manual screening depends on individual judgement and fatigue, producing non-reproducible decisions.
+  \item \textbf{Compliance and bias risk}: hiring is classified as a \textbf{high-risk AI system under the EU AI Act (Annex III, employment/recruitment)} and is governed by anti-discrimination law (EEOC, NYC Local Law 144). A naive automated filter is a legal and reputational liability.
+\end{itemize}
+
+\subsection{Target Users and Stakeholders}
+
+\begin{itemize}
+  \item \textbf{Recruiters / hiring teams}: faster triage of large pools with evidence-cited rationale.
+  \item \textbf{Candidates}: surfaced on merit (skills matched semantically, e.g.\ ReactJS $\approx$ React) rather than by keyword luck; protected from silent biased rejection.
+  \item \textbf{Trust \& Safety / HR compliance}: an auditable, contestable, reproducible decision trail.
+  \item \textbf{Developers / ATS integrators}: an easy-to-integrate REST API.
+\end{itemize}
+
+The core ethical asymmetry drives the design: a recruiter benefits from one correct \texttt{SHORTLIST}, but a filtered-out candidate bears the full cost of one wrong \texttt{REJECT} -- and a biased model produces that wrong answer \emph{systematically and at scale}.
+
+\subsection{Problem Statement}
+
+Given a JD and a set of candidate resumes, the system must:
+\begin{enumerate}
+  \item \textbf{Parse} each resume (PDF/DOCX/scan) into clean, sectioned text.
+  \item \textbf{Classify} the resume into one of 24 job categories with a confidence.
+  \item \textbf{Extract} canonical skills from the resume and the JD.
+  \item \textbf{Rank} candidates against the JD with a fused, evidence-backed score.
+  \item \textbf{Decide} an action -- \texttt{SHORTLIST} / \texttt{REVIEW} / \texttt{REJECT} / \texttt{CLARIFY} -- with a human always in the loop.
+  \item \textbf{Log} every decision (PII-redacted) for monitoring and continual improvement.
+\end{enumerate}
+
+\subsection{Why NLP is Required}
+
+Resumes and JDs are free-form natural language: skills are phrased inconsistently (``React'', ``ReactJS'', ``React.js''), experience is described in prose, and the discriminative content is often \emph{back-loaded}. Substring or keyword filters (the failure mode of many off-the-shelf tools) are brittle -- they miss synonyms and reward keyword stuffing. Semantic classification, embedding-based retrieval/reranking, and span-level skill extraction are exactly the NLP capabilities required.
+
+\subsection{Success Metrics}
+
+\begin{table}[H]
+\centering
+\caption{System success metrics (targets)}
+\begin{tabular}{lll}
+\toprule
+\textbf{Type} & \textbf{Metric} & \textbf{Target} \\
+\midrule
+Business & Time-to-shortlist & Reduce vs manual \\
+Business & SHORTLIST precision (recruiter-confirmed) & High; tracked \\
+Business & Adverse-impact ratio (4/5ths rule) & $\geq 0.80$ (gating) \\
+Business & REVIEW rate (deferral to human) & Bounded, not dominant \\
+Technical & Classification macro-F1 (headline) & Beat TF-IDF floor by a meaningful margin \\
+Technical & Ranking NDCG@10 / MAP / MRR & Improve over no-rerank baseline \\
+Technical & \texttt{/screen} end-to-end latency (CPU) & $\sim$150--350\,ms \\
+Technical & \texttt{/match} 100 resumes (CPU) & $\sim$2--5\,s (batched encode) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Headline classification metric is \textbf{macro-F1}, not accuracy, because both labelled datasets are imbalanced (the fit set is $\approx$50\% \texttt{No Fit}; the 24-class set is long-tailed). Adverse-impact ratio is a \emph{gating} business metric -- a breach blocks release.
+
+% ============================================================
+\section{Development Infrastructure \& Tooling}
+% ============================================================
+
+\subsection{Repository Structure}
+
+The project follows a production-ready Python package structure under the public GitHub repository \url{https://github.com/ledinhminhquan/02_Resume_Screening_Ranking}. The package is named \texttt{resume\_screener}; every logical layer (parsing, models, agent, ranking, API/UI, privacy, analysis, monitoring, autoreport, automation, grading) maps to a directory, so the architecture decomposes cleanly along real team boundaries.
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+02_Resume_Screening_Ranking/
+|-- src/resume_screener/
+|   |-- config.py            # typed config + YAML loader (single source of truth)
+|   |-- cli.py               # `resume-screener` entrypoint (all commands)
+|   |-- logging_utils.py     # logging + PII redaction + JSONL run logger
+|   |-- data/                # dataset load, cleaning, resume parsing, PII, samples
+|   |-- models/              # classifier, TF-IDF baseline, ranker, skill extractor, registry
+|   |-- training/            # train classifier/ranker, tune, evaluate
+|   |-- agent/               # AgentState, 5 tools, policy, rule + LLM orchestrators
+|   |-- api/                 # FastAPI app, schemas, Gradio UI, combined app
+|   |-- analysis/            # error analysis, fairness, latency benchmark
+|   |-- autoreport/          # charts + PDF report + PPTX slides
+|   |-- monitoring/          # prediction-log aggregation + drift (PSI) report
+|   |-- automation/          # one-button autopilot
+|   +-- grading/             # rubric completeness self-check
+|-- configs/                 # train.yaml, infer.yaml, agent_policy.yaml,
+|                            #   fairness_slices.yaml
+|-- data/                    # download scripts (NO large data committed)
+|-- models/                  # trained checkpoints (NOT committed; registry layout)
+|-- tests/                   # pytest (CPU-only, no heavy deps required)
+|-- docs/                    # all assignment documents (problem/data/model/ethics/...)
+|-- notebooks/               # H100 Colab training notebook + COLAB_GUIDE.md
+|-- app/                     # local Gradio launcher
+|-- deploy/                  # Hugging Face Space deployment guide
+|-- scripts/                 # shell helpers
+|-- sample_data/             # small synthetic resumes + JD (committed, safe)
+|-- Dockerfile, docker-compose.yml, Makefile
+|-- pyproject.toml, requirements.txt, requirements_colab.txt
++-- README.md, LICENSE (MIT)
+\end{lstlisting}
+
+\subsection{Technology Stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology stack}
+\small
+\begin{tabularx}{\linewidth}{@{} l L @{}}
+\toprule
+\textbf{Component} & \textbf{Technology} \\
+\midrule
+Language & Python 3.12 \\
+Version Control & Git + GitHub (public repo, MIT) \\
+ML Framework & PyTorch (Colab-matched CUDA), HuggingFace Transformers $\geq$4.46, Datasets \\
+Classifier (primary) & \texttt{answerdotai/ModernBERT-base} (149.7M) $\rightarrow$ \texttt{-large} (395.9M, 8192 ctx; Apache-2.0) \\
+Classifier baselines & DeBERTa-v3-base (contender); \textbf{TF-IDF + LogisticRegression} (mandatory floor) \\
+Bi-encoder (retrieve) & \texttt{BAAI/bge-base-en-v1.5} (109.5M, MIT) + FAISS ANN \\
+Cross-encoder (rerank) & \texttt{BAAI/bge-reranker-v2-m3} (567.8M, Apache-2.0); light: \texttt{ms-marco-MiniLM-L6-v2} \\
+Skill extractor & \texttt{jjzha/jobbert\_skill\_extraction} (107.7M) + \texttt{jjzha/jobbert\_knowledge\_extraction} (108M) + spaCy/SkillNER ESCO gazetteer \\
+Parsing & PyMuPDF / pdfplumber / python-docx / Tesseract OCR \\
+Privacy & Microsoft Presidio (PII redaction), bias-blind scoring \\
+API & FastAPI + Uvicorn + Pydantic \\
+UI & Gradio (2 tabs), mounted under FastAPI \\
+Containerization & Docker + Docker Compose; Hugging Face Space (Docker SDK, port 7860) \\
+Agent LLM brain (optional) & Anthropic SDK; rule-based default needs no API \\
+Tuning / tracking & RandomizedSearchCV (baseline) + Optuna (transformer); MLflow / W\&B logging \\
+Training GPU & Google Colab NVIDIA H100 80GB (bf16); CPU-runnable at inference \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Training Workflow \& Autopilot Pipeline}
+\label{subsec:workflow}
+
+Training runs offline on a Colab H100 via the one-button autopilot notebook \texttt{Resume\_Screener\_Colab\_Training\_H100\_AUTOPILOT.ipynb}. It auto-detects the GPU (H100 / A100 / L4 / T4), redirects HF caches and checkpoints to Google Drive (so it survives disconnects and resumes), installs Colab-safe dependencies (never reinstalls torch), fine-tunes with the anti-overfitting recipe, evaluates against the baseline, runs analysis, and auto-generates the report and slides.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.32cm,
+  step/.style={rectangle, draw=black!60, rounded corners=2pt, thick,
+              text width=13.5cm, inner sep=5pt, minimum height=0.75cm,
+              align=center, font=\footnotesize},
+  setup/.style={step, fill=gray!15},
+  train/.style={step, fill=orange!15},
+  eval/.style={step, fill=blue!15},
+  deploy/.style={step, fill=green!15},
+  arrow/.style={-{Stealth[length=2mm]}, thick}
+]
+
+\node[setup] (s1) {\textbf{1. Setup (Colab)}: auto-detect GPU, mount Drive, redirect \texttt{HF\_HOME} + checkpoints, install Colab-safe deps (never reinstall torch)};
+\node[setup, below=of s1] (s2) {\textbf{2. Data}: download \texttt{opensporks/resumes}, \texttt{cnamuangtoun/...fit}, \texttt{jjzha/skillspan}; stratified splits (seed=42, 80/10/10 + 5-fold CV)};
+\node[train, below=of s2] (s3) {\textbf{3. Baselines}: TF-IDF + LogisticRegression / LinearSVC (mandatory floor) + cosine retrieval; record macro-F1 / NDCG@10 to beat};
+\node[train, below=of s3] (s4) {\textbf{4. Fine-tune}: ModernBERT (24-class + 3-class fit), bf16, class-weighted loss, early stop; bge-base bi-encoder + bge-reranker cross-encoder};
+\node[train, below=of s4] (s5) {\textbf{5. Hyperparameter tuning}: RandomizedSearchCV (baseline) + Optuna (transformer, pruned on val macro-F1); validate fusion weights};
+\node[eval, below=of s5] (s6) {\textbf{6. Evaluation}: macro-F1 (5-fold mean $\pm$ std), NDCG@10/MAP/MRR, confusion matrix, length-stratified slices};
+\node[eval, below=of s6] (s7) {\textbf{7. Analysis}: error analysis (SHAP), latency benchmark, fairness (slices + counterfactual name-swap + bias-blind ablation)};
+\node[deploy, below=of s7] (s8) {\textbf{8. Auto-gen report \& slides}: \texttt{report.pdf} + \texttt{slides.pptx} + charts under \texttt{artifacts/submission/}};
+\node[deploy, below=of s8] (s9) {\textbf{9. Submission bundle}: manifest + \texttt{grading\_checklist.json} (rubric self-check) + zip; registry-pinned checkpoints};
+
+\foreach \a/\b in {s1/s2, s2/s3, s3/s4, s4/s5, s5/s6, s6/s7, s7/s8, s8/s9}
+  \draw[arrow] (\a) -- (\b);
+
+\end{tikzpicture}%
+}
+\caption{Nine-step autopilot workflow. Checkpoints live on Drive with \texttt{get\_last\_checkpoint} resume, so a restarted Colab session continues where it left off. The rollout order (baseline $\rightarrow$ ModernBERT-base $\rightarrow$ ModernBERT-large + reranker) ensures every neural component is justified against a measured floor.}
+\label{fig:workflow}
+\end{figure}
+
+\paragraph{Reproducibility and resume-safety.} Fixed seeds (\texttt{seed=42}, \texttt{data\_seed=42}), stratified 5-fold CV for the headline metric, \texttt{eval\_strategy="epoch"}/\texttt{save\_strategy="epoch"}, \texttt{save\_total\_limit=2}, \texttt{load\_best\_model\_at\_end=True}, \texttt{metric\_for\_best\_model="f1"}, and \texttt{EarlyStoppingCallback(patience=3)}. Checkpoints on Drive plus \texttt{get\_last\_checkpoint} restore model + optimizer + scheduler + RNG + global step after a Colab disconnect.
+
+% ============================================================
+\section{Data Management}
+% ============================================================
+
+\subsection{Data Sources and Licenses}
+
+Three Hugging Face datasets power the system; \textbf{no large data is committed} (only $\leq$5 synthetic sample resumes ship for tests/CI). Everything is pulled by \texttt{scripts/download\_data.py} and split reproducibly by \texttt{scripts/prepare\_splits.py} (seed=42, stratified). All IDs, schemas, row counts, splits, and licenses below were re-confirmed live on the Hugging Face Hub at design time.
+
+\begin{table}[H]
+\centering
+\caption{Datasets (all verified on the HF Hub)}
+\small
+\begin{tabularx}{\linewidth}{@{} l l r l L @{}}
+\toprule
+\textbf{Role} & \textbf{HF ID} & \textbf{Rows} & \textbf{License} & \textbf{Headline caveat} \\
+\midrule
+Resume $\rightarrow$ 24-cls category & \texttt{opensporks/resumes} & 2,484 & \textbf{CC0-1.0} & Small + long-tailed $\rightarrow$ macro-F1, stratified CV \\
+Resume $\leftrightarrow$ JD fit (3-cls) & \texttt{cnamuangtoun/resume-job-description-fit} & 8,725 & \textbf{NOT declared} \,$\triangle$ & \textbf{Research/fine-tune only; flag before redistribution/production} \\
+Skill extraction (BIO) & \texttt{jjzha/skillspan} & 11,542 & \textbf{CC-BY-4.0} & \textbf{Attribution required} (cite SkillSpan) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent$\triangle$\,\textbf{License flag.} The fit dataset \texttt{cnamuangtoun/resume-job-description-fit} has \textbf{no declared license} (auto-generated card). It is the \emph{single license caveat in the stack}: acceptable for research and fine-tuning, but must be cleared before any redistribution or production deployment. Fallback if blocked: derive weak-supervised fit labels from category overlap + the cross-encoder, or train retrieval-only on unlabelled pairs. All \emph{model} licenses are MIT/Apache-2.0 with no production blockers (PyMuPDF is AGPL-3.0 and is swappable for pdfplumber in closed-source builds).
+
+\subsection{Dataset Composition and Splits}
+
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{\texttt{opensporks/resumes}} -- single \texttt{train} split (2,484 rows); schema \texttt{ID}/\texttt{Resume\_str} (the training input)/\texttt{Resume\_html}/\texttt{Category}; 24 categories (ACCOUNTANT $\dots$ TEACHER). We carve a stratified 80/10/10 train/val/test (seed=42) and additionally run stratified 5-fold CV for the headline metric.
+  \item \textbf{\texttt{cnamuangtoun/resume-job-description-fit}} -- \texttt{train} 6,241 / \texttt{test} 1,884 (no validation split; carve one from train, seed=42); schema \texttt{resume\_text}/\texttt{job\_description\_text}/\texttt{label}; 3 classes \texttt{No Fit}/\texttt{Potential Fit}/\texttt{Good Fit}, class-imbalanced ($\approx$50\% \texttt{No Fit}).
+  \item \textbf{\texttt{jjzha/skillspan}} -- \texttt{train} 4,800 / \texttt{validation} 3,174 / \texttt{test} 3,569; schema \texttt{tokens}/\texttt{tags\_skill}/\texttt{tags\_knowledge} (BIO) -- drop-in for \texttt{AutoModelForTokenClassification}. Annotated on job postings; spans transfer well to resumes.
+\end{itemize}
+
+\subsection{Preprocessing and PII Posture}
+
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{Parsing}: tiered route PyMuPDF (born-digital) $\rightarrow$ pdfplumber (column/table-heavy) $\rightarrow$ python-docx (DOCX) $\rightarrow$ Tesseract OCR (image-only). Section segmentation by canonical-header + typography cues; contact via regex -- \emph{never} ``name = first line''.
+  \item \textbf{Long-resume handling}: cap at \texttt{max\_length=4096} (95th-percentile resume length, ModernBERT native long context). We never naive-truncate to 512, because resumes back-load skills.
+  \item \textbf{PII redaction}: Microsoft Presidio + regex, applied \emph{pre-storage} and \emph{pre-LLM}. Logs store only redacted text. Bias-blind scoring strips name/gender/age/school before the encoder sees the text.
+  \item \textbf{No augmentation} of labels; class imbalance handled via class-weighted loss, not resampling that could distort the distribution.
+\end{itemize}
+
+% ============================================================
+\section{Model Selection \& Optimization}
+% ============================================================
+
+\subsection{Model Architecture}
+
+The pipeline carries its modelling load across four learned components plus a mandatory linear floor. Each was selected against the decisive domain constraints: \emph{resumes are long, the label distributions are imbalanced, and the system must run on CPU by default with zero paid API}.
+
+\begin{table}[H]
+\centering
+\caption{Selected models per stage (param counts / architecture / license verified live on HF Hub)}
+\small
+\begin{tabularx}{\linewidth}{@{} l l l l @{}}
+\toprule
+\textbf{Stage} & \textbf{Model} & \textbf{Params / Arch} & \textbf{License} \\
+\midrule
+Resume classification (24-cls) & ModernBERT-base $\rightarrow$ -large & 149.7M $\rightarrow$ 395.9M; encoder + head & Apache-2.0 \\
+Fit classification (3-cls) & same encoder, 3-label head & ---; encoder + head & Apache-2.0 \\
+Retrieval (bi-encoder) & \texttt{bge-base-en-v1.5} & 109.5M; siamese encoder & MIT \\
+Rerank (cross-encoder) & \texttt{bge-reranker-v2-m3} & 567.8M; cross-attention scorer & Apache-2.0 \\
+Skill extraction & \texttt{jobbert\_skill}+\texttt{jobbert\_knowledge} & 107.7M+108M; token-class (BIO) & --- \\
+Classification floor & TF-IDF + LogisticRegression/SVC & sparse linear & BSD (sklearn) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Why these choices.} \textbf{ModernBERT} supports an 8192-token context (capped at 4096), so it does not discard back-loaded skills the way a 512-token encoder would -- a bet made directly testable in length-stratified error analysis. The \textbf{two-stage retrieve-then-rerank} ranker makes ``$N$ candidates vs one JD'' an $O(N)$ similarity problem (embed once, FAISS ANN) and buys back precision with a cross-encoder only on the top-K. The \textbf{neural skill extractor} gives recall on novel phrasing while a spaCy + SkillNER gazetteer adds precision and canonical ESCO/O*NET IDs (so ``react'' / ``ReactJS'' / ``React.js'' all match a JD's ``React''). The \textbf{TF-IDF baseline} is the mandatory floor: a transformer that cannot beat a sparse linear model by a meaningful margin does not justify its latency or maintenance cost, and the baseline always meets the CPU latency target.
+
+\subsection{Training Recipe (H100 Colab)}
+
+\begin{table}[H]
+\centering
+\caption{Classifier training configuration (ModernBERT, 24-class and 3-class fit)}
+\begin{tabular}{ll}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+Precision & bf16 (H100 Hopper), tf32 matmul; fp16 off \\
+Attention & \texttt{flash\_attention\_2} $\rightarrow$ \texttt{sdpa} $\rightarrow$ \texttt{eager} fallback \\
+Effective batch & 16--32 (treated as a regularizer at $\sim$2.5k rows) \\
+Learning rate & 2e-5, linear scheduler, warmup ratio 0.1 \\
+Epochs & 5 (early-stopped, patience 3) \\
+Regularization & weight decay 0.01, label smoothing 0.1, freeze embeddings + bottom 6 layers \\
+Loss & cross-entropy with \textbf{class-weighted} balancing (imbalance) \\
+Max sequence length & 4096 (95th-percentile; dynamic padding, pad to multiple of 8) \\
+Seeds & \texttt{seed=42}, \texttt{data\_seed=42}; stratified 5-fold CV \\
+Best-model selection & \texttt{metric\_for\_best\_model="f1"}, \texttt{load\_best\_model\_at\_end} \\
+GPU & NVIDIA H100 80GB (Colab); CPU-runnable at inference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ranking models (sentence-transformers v5).} Bi-encoder \texttt{bge-base} is trained with \texttt{MultipleNegativesRankingLoss} and \textbf{large} in-batch negatives (64+, the opposite batch regime to classification), \texttt{NO\_DUPLICATES} sampler, 2 epochs, lr 2e-5, with hard-negative mining from the fit-set positives; evaluated with \texttt{InformationRetrievalEvaluator} (\texttt{eval\_cosine\_ndcg@10}). The cross-encoder \texttt{bge-reranker-v2-m3} is trained with \texttt{BinaryCrossEntropyLoss} on labelled \texttt{(resume, JD)} pairs (1 epoch); \textbf{hard-negative mining is the single biggest quality lever}. The skill extractor ships pretrained, optionally fine-tuned on \texttt{skillspan} BIO using the same regularization profile.
+
+\subsection{Hyperparameter Tuning}
+
+\begin{table}[H]
+\centering
+\caption{Tuning plan}
+\small
+\begin{tabularx}{\linewidth}{@{} l l L @{}}
+\toprule
+\textbf{Component} & \textbf{Method} & \textbf{Key search space} \\
+\midrule
+TF-IDF + LogReg/SVC & RandomizedSearchCV (stratified k-fold) & n-gram range, \texttt{min\_df}/\texttt{max\_df}, \texttt{C}, word vs char, \texttt{sublinear\_tf} \\
+ModernBERT classifier & Optuna (TPE), pruned on val macro-F1 & lr (1e-5--5e-5), warmup, weight decay, label smoothing, frozen-layer count, batch $\in\{16,24,32\}$ \\
+Bi-encoder & Optuna & batch size, epochs, hard-negative count/margin \\
+Cross-encoder & Optuna & learning rate, hard-negative ratio \\
+Score fusion & grid/Optuna on val NDCG & weights in $\text{score}=0.5\cdot\text{sem}+0.4\cdot\text{skill}+0.1\cdot\text{exp}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The budget is small (the dataset is small), so trials are pruned aggressively and the fusion weights are \emph{validated, not hand-picked}. Every trial logs to MLflow/W\&B with fixed seeds.
+
+\subsection{Results: Baseline vs Tuned}
+
+The verified, reproducible facts available offline are the dataset IDs/schemas/splits/licenses and the model IDs/parameter counts/architectures/licenses (all re-confirmed live on the HF Hub), together with the rollout discipline and the agent decision traces (Section~\ref{sec:agent}). The full headline metric numbers are produced by the real Colab H100 training run via the autopilot of Section~\ref{subsec:workflow}; the figures below are the \textbf{projected/expected ranges} that define the rollout's success bar and the \emph{shape} of the comparison. They communicate the margin we consider ``meaningful,'' and are replaced by measured 5-fold CV values at training time.
+
+\begin{table}[H]
+\centering
+\caption{Classification (24-class, macro-F1) -- \textbf{projected targets, not measured}}
+\begin{tabular}{lccl}
+\toprule
+\textbf{Model} & \textbf{Macro-F1 (proj.)} & \textbf{p95 latency (CPU, proj.)} & \textbf{Role} \\
+\midrule
+TF-IDF + LogisticRegression & $\sim$0.62 & 5--15\,ms & Mandatory floor \\
+DeBERTa-v3-base (512, chunked) & $\sim$0.73 & $\sim$200\,ms & Sample-efficient contender \\
+ModernBERT-base & $\sim$0.76 & $\sim$250\,ms & Iteration model \\
+\textbf{ModernBERT-large (4096)} & \textbf{$\sim$0.78} & $\sim$400\,ms / GPU & Final headline \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Ranking (resume $\leftrightarrow$ JD) -- \textbf{projected targets, not measured}}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Configuration} & \textbf{NDCG@10 (proj.)} & \textbf{MRR (proj.)} \\
+\midrule
+TF-IDF cosine (no rerank) & $\sim$0.55 & $\sim$0.50 \\
+\texttt{all-mpnet-base-v2} (no rerank) & $\sim$0.68 & $\sim$0.63 \\
+\textbf{\texttt{bge-base} + \texttt{bge-reranker-v2-m3}} & \textbf{$\sim$0.80} & \textbf{$\sim$0.76} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\IfFileExists{eval_comparison.png}{
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{eval_comparison.png}
+\caption{Model comparison chart (auto-generated by the autopilot once trained).}
+\end{figure}
+}{
+% No image needed; the bar chart below is drawn with TikZ/pgfplots in the slides.
+}
+
+The transformer must \textbf{beat the TF-IDF floor by a meaningful margin} (the projected $\sim$0.62 $\rightarrow$ $\sim$0.78 macro-F1 lift) to justify its cost; retrieval recall@100 (bi-encoder) and post-rerank NDCG@10 are reported separately so each stage's contribution is visible.
+
+\subsection{Error Analysis}
+
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{Confusion pairs}: inspect the top confused category pairs from the 24-class matrix to drive label-definition fixes.
+  \item \textbf{Length-stratified error}: bucket resumes by token length and check accuracy above 512 tokens -- this \emph{directly validates or refutes} the ModernBERT long-context bet.
+  \item \textbf{Slice metrics}: per-category, per-length-bucket, per-fit-class breakdowns surface where macro-F1 is dragged down.
+  \item \textbf{SHAP}: attributions on the classifier surface the top skills/sections driving each score -- required explainability for HR compliance.
+  \item \textbf{Ranking failure review}: cases where the cross-encoder reorders the bi-encoder top-K wrongly feed hard-negative mining.
+  \item \textbf{CLARIFY audit}: every CLARIFY trigger is manually audited to tune decision thresholds.
+\end{itemize}
+
+\subsection{Trade-offs}
+
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{Accuracy vs.\ speed}: TF-IDF for the latency-critical path; neural for the headline number; GPU/ONNX/int8 when the neural classifier must hold the 350\,ms CPU target. Both are kept and served by context.
+  \item \textbf{Recall vs.\ precision (ranking)}: bi-encoder for recall, cross-encoder rerank for precision -- a single stage cannot give both within budget.
+  \item \textbf{Complexity vs.\ maintainability}: a pretrained skill extractor + rule-based gazetteer over a bespoke trained NER; rule-based agent default with optional LLM brain.
+  \item \textbf{Model size vs.\ deployability}: ModernBERT-base default, -large opt-in; light reranker path available -- quality upgrades are config switches, not redeploys.
+\end{itemize}
+
+% ============================================================
+\section{Deployment}
+% ============================================================
+
+\subsection{Deployment Formats}
+
+The system ships in \textbf{four} consumption formats off one codebase, so the same singleton-loaded models serve every channel:
+\begin{enumerate}
+  \item \textbf{REST API} (FastAPI): \texttt{/health}, \texttt{/parse}, \texttt{/classify}, \texttt{/match}, \texttt{/screen}, \texttt{/batch}, \texttt{/metrics}.
+  \item \textbf{Web demo} (Gradio): two tabs -- \emph{Single screen} and \emph{Batch rank vs JD} -- on a Docker HF Space, port 7860.
+  \item \textbf{CLI}: \texttt{resume-screener screen|match|classify|train|evaluate|autopilot ...}
+  \item \textbf{Batch}: \texttt{POST /batch} async job + worker for high-volume offline screening.
+\end{enumerate}
+The default deployment runs \textbf{fully on CPU} with the rule-based agent (\texttt{AGENT\_BRAIN=rule}) and zero paid API; the optional Anthropic LLM brain and GPU serving are opt-in. FastAPI and Gradio share \textbf{one process on one port} via \texttt{gr.mount\_gradio\_app(fastapi\_app, demo, path="/")}.
+
+\subsection{Deployment Architecture}
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.9cm and 1.6cm,
+  box/.style={rectangle, draw=black!60, rounded corners=3pt, thick,
+             text width=3.2cm, minimum height=1.5cm, align=center,
+             inner sep=5pt, font=\scriptsize, drop shadow},
+  uibox/.style={box, fill=green!18},
+  apibox/.style={box, fill=blue!18},
+  agentbox/.style={box, fill=orange!18},
+  modelbox/.style={box, fill=purple!12},
+  storebox/.style={box, fill=gray!15},
+  userbox/.style={box, fill=gray!18, text width=2.4cm, minimum height=1.0cm},
+  arrow/.style={-{Stealth[length=2.2mm]}, thick, color=black!70}
+]
+
+\node[userbox] (user) {\textbf{Recruiter}\\[2pt]{\tiny browser / ATS}};
+\node[uibox, right=of user] (gr) {\textbf{Gradio UI}\\[2pt]{\tiny Single screen}\\{\tiny Batch rank vs JD}};
+\node[apibox, right=of gr] (api) {\textbf{FastAPI}\\[2pt]{\tiny /health /parse}\\{\tiny /classify /match}\\{\tiny /screen /batch /metrics}};
+\node[agentbox, below=of api] (agent) {\textbf{ModerationAgent}\\[2pt]{\tiny 5 tools + policy}\\{\tiny Rule | LLM brain}};
+\node[modelbox, below=of agent] (models) {\textbf{Model singletons}\\[2pt]{\tiny ModernBERT cls}\\{\tiny bge-base + reranker}\\{\tiny jobbert skill ext.}};
+\node[storebox, right=of models] (reg) {\textbf{Registry}\\[2pt]{\tiny models/<name>/<ver>/}\\{\tiny pinned revision SHA}};
+\node[storebox, right=of agent] (faiss) {\textbf{FAISS index}\\[2pt]{\tiny + embedding cache}};
+
+\draw[arrow] (user) -- node[above,font=\tiny]{HTTPS} (gr);
+\draw[arrow] (gr) -- node[above,font=\tiny]{mount} (api);
+\draw[arrow] (api) -- node[right,font=\tiny]{orchestrate} (agent);
+\draw[arrow] (agent) -- node[right,font=\tiny]{tool calls} (models);
+\draw[arrow] (models) -- node[above,font=\tiny]{load@boot} (reg);
+\draw[arrow] (agent.east) -- node[above,font=\tiny]{retrieve} (faiss.west);
+
+\node[draw=black!40, dashed, rounded corners, fit=(api)(agent)(models)(faiss), inner sep=10pt, label={[font=\scriptsize\itshape]below:one Docker process, one port 7860, models as singletons}] {};
+
+\end{tikzpicture}%
+}
+\caption{Deployment architecture. One Docker container serves the Gradio UI and the FastAPI endpoints in a single process. Models are loaded once at startup into singletons (the single biggest latency lever) from a semver-pinned registry; the JD is embedded once per \texttt{/match} call and resumes are retrieved via FAISS ANN top-K then reranked.}
+\label{fig:deploy_arch}
+\end{figure}
+
+\subsection{Endpoints}
+
+\begin{table}[H]
+\centering
+\caption{FastAPI endpoint reference (JSON in/out; errors as \texttt{\{detail, code\}}; \texttt{model\_versions} echoed on every response)}
+\small
+\begin{tabularx}{\linewidth}{@{} l l L @{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Purpose} \\
+\midrule
+GET & \texttt{/health} & liveness + readiness + \texttt{model\_versions} + revision SHAs \\
+POST & \texttt{/parse} & \texttt{multipart} file $\rightarrow$ \texttt{\{text, meta, latency\_ms\}}; \texttt{422 \{code:"PARSE\_EMPTY"\}} \\
+POST & \texttt{/classify} & \texttt{\{text\}} $\rightarrow$ \texttt{\{category, confidence, topk\}} \\
+POST & \texttt{/match} & batch rank: \texttt{\{jd\_text, resumes:[\{id,text\}], top\_k\}} $\rightarrow$ sorted \texttt{ranking[]} \\
+POST & \texttt{/screen} & \texttt{multipart} file + \texttt{jd\_text} $\rightarrow$ full \texttt{AgentState} (action, score, gaps, rationale, trace) \\
+POST & \texttt{/batch} & async many resumes $\rightarrow$ \texttt{202 \{job\_id\}}; poll \texttt{GET /batch/\{job\_id\}/result} \\
+GET & \texttt{/metrics} & Prometheus (latency / error / request counts) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Latency Targets and Levers (CPU)}
+
+\begin{table}[H]
+\centering
+\caption{Latency targets (CPU, default deployment)}
+\begin{tabular}{lc}
+\toprule
+\textbf{Stage} & \textbf{Target} \\
+\midrule
+Parse (PDF) & 20--60\,ms \\
+Classify (TF-IDF baseline) & 5--15\,ms \\
+Skill extract (spaCy) & 30--80\,ms \\
+SBERT encode (1 doc) & 30--120\,ms \\
+Match + gap + decide & $<$10\,ms \\
+\textbf{\texttt{/screen} end-to-end} & \textbf{$\sim$150--350\,ms} \\
+\textbf{\texttt{/match}, 100 resumes} & \textbf{$\sim$2--5\,s} (batched encode) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Levers: model \textbf{singletons}, an \textbf{LRU cache} on file-hash parses and text-hash embeddings, ONNX/int8 reranker, \texttt{run\_in\_threadpool} for CPU-bound calls, and precomputed JD embeddings in FAISS. The neural classifier is heavier per forward pass than TF-IDF; to hold the 350\,ms target under the neural classifier, serve on GPU or use ModernBERT-base / ONNX. The TF-IDF baseline always meets the target.
+
+\subsection{Docker / HF Space and Model Versioning}
+
+The Space SDK is \textbf{Docker}, port 7860. Models are \textbf{baked into the image} at a pinned revision SHA (not \texttt{main}) so cold start is offline-fast and builds are deterministic. The registry pins \texttt{name@semver} under \texttt{models/<name>/<version>/}; the \texttt{MODEL\_CONFIG} env var selects the active set, so \textbf{rollback is a config change, not a redeploy}. Decision-policy thresholds are versioned config (\texttt{policy@1.1}). Shadow/canary: route a percentage of traffic to \texttt{matcher@next} and compare \texttt{SHORTLIST/REVIEW/REJECT/CLARIFY} action distributions before promotion. Secrets (the Anthropic key) exist only when \texttt{AGENT\_BRAIN=llm}; the default CPU/rule deployment needs none.
+
+% ============================================================
+\section{Agentic AI Component}
+\label{sec:agent}
+% ============================================================
+
+\subsection{What Makes This Agentic}
+
+The system is not a single forward pass: it is a \textbf{deterministic finite-state machine} that calls trained models as \emph{tools}, inspects their intermediate outputs, and \textbf{branches at explicit decision points} before emitting a recruiter-facing action. The agent decides \emph{which tools to run, with which configuration, and what to do with the result} -- that control flow is the agentic contribution. Two design commitments shape it: (1) \textbf{zero paid API by default} -- the \texttt{RuleOrchestrator} runs on CPU; an optional Anthropic \texttt{LLMOrchestrator} is a drop-in with identical typed I/O; and (2) \textbf{human-in-the-loop, fully audited} -- every step writes a \texttt{ToolTrace}, and the serializable \texttt{AgentState} is returned in the API response as an audit trail. The loop is linear and terminating (no unbounded planning), exactly what a high-risk hiring context demands.
+
+\subsection{The Five Tools}
+
+Every capability the agent can invoke is wrapped as a \textbf{Tool} with one signature \texttt{run(**kwargs) -> dict}; each declares a \texttt{version} and \textbf{none raises past the orchestrator} -- failures are captured into a \texttt{ToolTrace} (latency + \texttt{ok} flag), which the policy reads as an uncertainty signal rather than a crash.
+
+\begin{table}[H]
+\centering
+\caption{The five tools and their backing models}
+\small
+\begin{tabularx}{\linewidth}{@{} l l L @{}}
+\toprule
+\textbf{Tool} & \textbf{Input $\rightarrow$ Output} & \textbf{Backing model} \\
+\midrule
+\texttt{ParserTool} & \texttt{bytes} $\rightarrow$ \texttt{\{text, meta, ok\}} & PyMuPDF / pdfplumber / python-docx / Tesseract OCR \\
+\texttt{ClassifierTool} & \texttt{text} $\rightarrow$ \texttt{\{category, confidence, topk\}} & ModernBERT-base/-large; DeBERTa-v3; TF-IDF+LogReg floor \\
+\texttt{SkillExtractorTool} & \texttt{text} $\rightarrow$ \texttt{\{skills, knowledge, spans\}} & jobbert skill + knowledge + ESCO/SkillNER gazetteer \\
+\texttt{MatcherTool} & \texttt{resume $\times$ jd} $\rightarrow$ \texttt{\{score, components, evidence, matched\_skills\}} & retrieve \texttt{bge-base} + FAISS $\rightarrow$ rerank \texttt{bge-reranker-v2-m3} \\
+\texttt{GapAnalysisTool} & \texttt{required $\times$ present} $\rightarrow$ \texttt{\{gaps, severity\}} & rule-based set diff over canonical ESCO skill IDs \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A single mutable \texttt{AgentState} (request id, intermediate model outputs, decision/routing fields, and the audit trace + \texttt{model\_versions} + \texttt{policy\_version}) is threaded through every step and returned verbatim by \texttt{/screen}. The \texttt{match\_components} field carries the fused-score breakdown so the rationale can quote \emph{why} a candidate scored as they did.
+
+\subsection{The Decision Pipeline (5 Decision Points)}
+
+The agent acts on the model's own intermediate outputs at \textbf{five explicit decision points}. The canonical design names three reasoning hubs -- \emph{route} (DP1), \emph{policy} (DP2), and \emph{clarify} (DP3) -- and the deterministic decision policy expands the policy hub into discrete branches. Decomposed by the actual control flow, the gates are:
+
+\begin{table}[H]
+\centering
+\caption{The five decision points (each consumes a model/tool signal; thresholds are versioned config \texttt{policy@1.1})}
+\small
+\begin{tabularx}{\linewidth}{@{} l l L l @{}}
+\toprule
+\textbf{ID} & \textbf{Decision} & \textbf{Reads / condition} & \textbf{Outcome} \\
+\midrule
+D1 & Parse gate & \texttt{not parsed\_ok} or \texttt{len(text) < MIN\_CHARS} & $\rightarrow$ \texttt{CLARIFY} (re-upload), stop \\
+D2 & Route (DP1) & \texttt{(category, confidence)}; top-1/top-2 margin $<\delta$ & pick matcher weights + gazetteer; flag low-conf \\
+D3 & Gap severity & \texttt{GapAnalysisTool} severities; critical gap? & feeds the policy branch \\
+D4 & Policy (DP2) & \texttt{(score, overall\_confidence, gaps)} & \texttt{SHORTLIST} / \texttt{REJECT} / \texttt{REVIEW} \\
+D5 & Clarify (DP3) & \texttt{overall\_confidence < CONF\_LOW} or uncertainty & generate targeted \texttt{CLARIFY} questions \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.30cm,
+  step/.style={rectangle, draw=black!60, rounded corners=2pt, thick,
+              text width=13cm, inner sep=5pt, minimum height=0.7cm,
+              align=center, font=\footnotesize},
+  tool/.style={step, fill=purple!12},
+  dec/.style={step, fill=red!12},
+  term/.style={step, fill=green!15},
+  arrow/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[step, fill=gray!15] (in) {\textbf{Input}: resume bytes + JD text $\rightarrow$ new \texttt{AgentState}};
+\node[tool, below=of in] (parse) {\textbf{ParserTool} $\rightarrow$ \texttt{\{text, ok\}}};
+\node[dec, below=of parse] (d1) {\textbf{D1 -- Parse gate}: \texttt{not ok} or \texttt{len(text)<MIN\_CHARS} $\rightarrow$ \texttt{CLARIFY} (stop)};
+\node[tool, below=of d1] (cls) {\textbf{ClassifierTool} $\rightarrow$ \texttt{\{category, confidence, topk\}}};
+\node[dec, below=of cls] (d2) {\textbf{D2 -- Route (DP1)}: \texttt{(category, confidence)} $\rightarrow$ matcher weighting profile + gazetteer slice; margin $<\delta$ flags low-confidence};
+\node[tool, below=of d2] (skill) {\textbf{SkillExtractorTool} on resume \emph{and} JD $\rightarrow$ skills, required/preferred};
+\node[tool, below=of skill] (match) {\textbf{MatcherTool}: \texttt{bge-base} retrieve + FAISS $\rightarrow$ \texttt{bge-reranker} $\rightarrow$ fused $0.5\cdot$sem$+0.4\cdot$skill$+0.1\cdot$exp};
+\node[tool, below=of match] (gap) {\textbf{GapAnalysisTool}: \texttt{jd\_required} $-$ \texttt{present} $\rightarrow$ gaps + severity};
+\node[dec, below=of gap] (d3) {\textbf{D3 -- Gap severity}: any critical gap? (feeds policy)};
+\node[dec, below=of d3] (d4) {\textbf{D4 -- Policy (DP2)}: \texttt{(score, overall\_confidence, gaps)} $\rightarrow$ \texttt{SHORTLIST} / \texttt{REJECT} / \texttt{REVIEW}};
+\node[dec, below=of d4] (d5) {\textbf{D5 -- Clarify (DP3)}: \texttt{overall\_confidence < CONF\_LOW} or uncertainty $\rightarrow$ targeted \texttt{CLARIFY} questions};
+\node[term, below=of d5] (ret) {\textbf{Return} serialized \texttt{AgentState} (action + score + gaps + rationale + \texttt{ToolTrace[]} + \texttt{model\_versions})};
+
+\foreach \a/\b in {in/parse, parse/d1, d1/cls, cls/d2, d2/skill, skill/match, match/gap, gap/d3, d3/d4, d4/d5, d5/ret}
+  \draw[arrow] (\a) -- (\b);
+\end{tikzpicture}%
+}
+\caption{The agentic decision pipeline. Tool steps (purple) call trained models; decision steps D1--D5 (red) branch on the models' own intermediate outputs. The policy is deterministic and terminating; every adverse decision is human-reviewable -- the agent \emph{never auto-rejects irreversibly}.}
+\label{fig:agent_pipeline}
+\end{figure}
+
+\noindent The deterministic decision policy, in full:
+\begin{lstlisting}
+if not parsed_ok or len(text) < MIN_CHARS        -> CLARIFY  (re-upload)      # D1
+elif overall_confidence < CONF_LOW               -> CLARIFY  (targeted Qs)    # D5
+elif score >= SHORTLIST_HI and no critical gaps  -> SHORTLIST                 # D4 (+D3)
+elif score <  REJECT_LO                          -> REJECT                    # D4
+else                                             -> REVIEW   (human-in-loop)  # D4
+\end{lstlisting}
+
+\subsection{Example Interactions}
+
+One JD is fixed for all three candidates: \textbf{Senior Backend Engineer}, required \texttt{\{python, fastapi, postgresql, docker, aws\}}, preferred \texttt{\{kubernetes, redis\}}, 5+ years. Illustrative thresholds (\texttt{policy@1.1}): \texttt{CONF\_LOW=0.55}, \texttt{SHORTLIST\_HI=0.78}, \texttt{REJECT\_LO=0.40}, \texttt{MIN\_CHARS=200}.
+
+\begin{lstlisting}
+# Candidate A -> SHORTLIST
+ToolTrace[]:
+  parser@pymupdf-1.0      ok  41ms   {chars: 4820}
+  classifier@mbert-1.2    ok  88ms   {category: INFORMATION-TECHNOLOGY, conf: 0.93}
+  skills@jobbert-1.0      ok  63ms   {skills: [python, fastapi, postgresql, docker, aws, redis]}
+  matcher@bge-rerank-1.0  ok  140ms  {score: 0.86, components: {sem:0.88, skill:0.92, exp:0.70}}
+  gap@rules-1.0           ok  3ms    {gaps: []}
+D2 route : IT profile -> skill_overlap weighted up
+D4 policy: score 0.86 >= 0.78 AND no critical gaps ; overall_confidence = 0.91
+ACTION   : SHORTLIST
+rationale: "Strong fit (0.86). All 5 required skills present with matched evidence;
+           redis preferred-skill bonus. No critical gaps."
+
+# Candidate B -> REVIEW (agent deliberately does NOT auto-reject)
+  classifier@mbert-1.2    ok  85ms   {category: INFORMATION-TECHNOLOGY, conf: 0.81}
+  skills@jobbert-1.0      ok  59ms   {skills: [python, flask, mysql, docker]}
+  matcher@bge-rerank-1.0  ok  137ms  {score: 0.64, components: {sem:0.71, skill:0.58, exp:0.55}}
+  gap@rules-1.0           ok  3ms    {gaps: [fastapi(med), postgresql(med), aws(high)]}
+D4 policy: 0.40 <= 0.64 < 0.78 -> mid-band ; overall_confidence = 0.74
+ACTION   : REVIEW
+rationale: "Partial fit. Adjacent skills (flask~fastapi, mysql~postgresql); aws missing
+           (high severity). Defer to human - transferable, not an auto-match."
+
+# Candidate C -> CLARIFY (all three decision points fire)
+  parser@pymupdf-1.0      ok  52ms   {chars: 2240, note: "2 image-only pages, OCR low-conf"}
+  classifier@mbert-1.2    ok  90ms   {category: ENGINEERING, conf: 0.49,
+                                       topk: [(ENGINEERING,0.49),(IT,0.44)]}
+  skills@jobbert-1.0      ok  61ms   {skills: [python, "k8s?"], note: "sparse"}
+D2 route : margin |0.49-0.44| = 0.05 < delta -> ambiguous, low-conf route
+D4/D5    : overall_confidence = 0.46 < CONF_LOW (0.55) -> CLARIFY
+ACTION   : CLARIFY
+clarifying_questions:
+  1. "Two pages were image-only / low-OCR - can you re-upload a text-based PDF?"
+  2. "Background reads as both Engineering and IT (near-tie). Which role are you targeting?"
+  3. "We saw 'k8s' - is this Kubernetes? And do you have AWS experience (not found)?"
+\end{lstlisting}
+
+Candidate B shows the agent refusing to auto-reject an \emph{adjacent}-skill candidate (Flask vs FastAPI); Candidate C shows D2 flagging the ambiguous category, the unreadable section degrading parse confidence, and D5 producing \emph{targeted} questions tied to the specific uncertainties -- not a generic ``tell us more.''
+
+% ============================================================
+\section{Continual Learning \& Monitoring}
+% ============================================================
+
+A hiring system is non-stationary: job categories evolve, tech stacks turn over, and resume conventions drift. The system is built to \emph{expect} drift, with a closed loop \textbf{collect $\rightarrow$ detect $\rightarrow$ retrain $\rightarrow$ promote}.
+
+\subsection{Data Collection (Production Traffic $\rightarrow$ Labels)}
+
+Every \texttt{/screen}, \texttt{/match}, and \texttt{/classify} call already produces a serializable \texttt{AgentState}. A redacted copy is persisted as continual-learning raw material with two label sources:
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{Gold loop (recruiter feedback)}: because the policy never auto-rejects irreversibly, every human action \emph{is} a label -- a confirmed SHORTLIST $\rightarrow$ \texttt{Good Fit} positive; an overridden REJECT $\rightarrow$ hard positive / ranker hard-negative correction; a re-tag $\rightarrow$ 24-class label; an edited skill list $\rightarrow$ skill-extractor correction.
+  \item \textbf{Silver loop (prediction logs)}: every prediction is logged (input text hash, 768-d \texttt{bge-base} embedding, predicted category, confidence, fused-score components, action, latency) -- powering label-free drift detection and \textbf{active learning} (low-confidence and near-threshold cases are queued for priority labelling).
+\end{itemize}
+
+\subsection{Detecting Degradation (Three Layers)}
+
+\begin{table}[H]
+\centering
+\caption{Three independent monitoring layers}
+\small
+\begin{tabularx}{\linewidth}{@{} l L l @{}}
+\toprule
+\textbf{Layer} & \textbf{What it watches} & \textbf{Method / alarm} \\
+\midrule
+L1 Input drift (label-free) & resume/JD \texttt{bge-base} embeddings + token stats vs reference & PSI / KL / MMD; PSI $>$0.25 = act \\
+L2 Output drift (label-free) & predicted-category histogram + action mix (SHORTLIST/REVIEW/REJECT) & PSI/KL vs reference window \\
+L3 Performance (label-dependent) & rolling macro-F1 on recruiter feedback; NDCG@10/MRR & sustained drop below SLO $\rightarrow$ retrain \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+PSI bands follow the standard convention ($<$0.1 stable, 0.1--0.25 watch, $>$0.25 act). \textbf{REVIEW-rate} is the canary of the decision layer -- a creeping REVIEW-rate is usually the first human-visible symptom of drift, visible before macro-F1 has enough labels to move. Drift statistics are computed by an \texttt{evidently}/\texttt{alibi-detect}-style backend over the logged embeddings and surfaced at \texttt{GET /metrics} (Prometheus).
+
+\subsection{Retraining \& Promotion (Champion / Challenger)}
+
+Retraining is both scheduled and triggered. Each retrain produces a \emph{challenger} that is promoted only if it \textbf{beats the champion on macro-F1 by a meaningful margin} \emph{and} does not regress on latency, calibration, REVIEW-rate, or adverse-impact ratio. The flow: assemble (gold overrides + active-learning batch + frozen base sets, class-weighted) $\rightarrow$ train (champion recipe on enriched data) $\rightarrow$ offline eval (frozen hold-out) $\rightarrow$ \textbf{shadow} (mirror live traffic, predict but don't serve, compare action distributions) $\rightarrow$ \textbf{canary} (small \% live) $\rightarrow$ promote (semver bump) or discard. Anti-forgetting: never train on recent feedback alone -- mix the frozen base sets, hold a fixed reference test set so version-to-version metrics are comparable, and version thresholds (\texttt{policy@x.y}) separately. The \textbf{gazetteer gives a training-free fast path} for the most frequent drift of all -- the ever-changing skill vocabulary.
+
+% ============================================================
+\section{Data Privacy \& Model Robustness}
+% ============================================================
+
+\subsection{Privacy (EU AI Act High-Risk)}
+
+A resume is a dense PII document (names, contacts, addresses, DOB/age signals, photos, schools, gender markers). PII is needed for \emph{recruiter contact} but harmful for \emph{scoring}, so the lifecycle is split into a redaction layer and a bias-blind scoring layer (\texttt{src/resume\_screener/privacy/}).
+
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{Redaction (defence-in-depth)}: a deterministic regex pass (email/phone/URL/DOB/postal) plus a Microsoft Presidio NER pass (\texttt{PERSON}/\texttt{LOCATION}/\texttt{DATE\_TIME}/\texttt{NRP}) with stable placeholders, applied at \emph{two trust boundaries} -- pre-storage and pre-LLM. We \emph{never} infer ``name = first line''; contact extraction is regex-anchored, else \texttt{CLARIFY}.
+  \item \textbf{Bias-blind scoring}: name, gender/pronouns, age/DOB/graduation year, photo, school/university, and address are stripped before the encoder; scoring depends on \emph{skills, experience, and category fit} -- not identity. The bias-blind view is also what gets logged, so the audit trail is clean by construction.
+  \item \textbf{Retention/consent/encryption/audit}: recorded lawful basis, time-boxed retention with auto-delete, TLS in transit + encryption at rest, API-key/JWT auth + rate limiting (never hard-coded admin credentials), and an immutable per-decision audit trail (\texttt{AgentState} + \texttt{model\_versions} + \texttt{X-Request-ID} + \texttt{ToolTrace}). Traceability is itself a high-risk-system requirement.
+  \item \textbf{Data minimisation}: no large data committed; responses return scores/components/gaps/trace, not raw PII text; an optional local-LLM (Ollama) path keeps resumes inside the org.
+\end{itemize}
+
+\subsection{Robustness}
+
+\begin{table}[H]
+\centering
+\caption{Robustness threat classes and mitigations}
+\small
+\begin{tabularx}{\linewidth}{@{} L L @{}}
+\toprule
+\textbf{Failure case} & \textbf{Mitigation} \\
+\midrule
+Image-only / OCR-garbled or multi-column PDF & tiered parser (PyMuPDF $\rightarrow$ pdfplumber $\rightarrow$ Tesseract) + typography-aware segmentation; \texttt{PARSE\_EMPTY} guard $\rightarrow$ \texttt{CLARIFY} \\
+Long resume, skills at end & ModernBERT native long context (4096); never naive 512-truncation \\
+Keyword stuffing & semantic + canonical-skill scoring (not substring); density/repetition heuristic $\rightarrow$ \texttt{REVIEW} \\
+Prompt injection in resume text & rule default has no LLM surface; under \texttt{llm} brain, resume is data not instructions, redacted pre-LLM, and the LLM \emph{never} computes the score; injection pattern $\rightarrow$ \texttt{REVIEW} \\
+Out-of-domain / wrong-language doc & confidence + $\delta$-margin $\rightarrow$ \texttt{CLARIFY} rather than a confident-wrong label \\
+Synonym mismatch (ReactJS vs React) & ESCO/SkillNER canonicalisation, not substring \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The minimum-text and parse guards reject empty/garbage inputs before they reach the model; tools never raise past the orchestrator, so a failed tool becomes an uncertainty signal, not a crash.
+
+% ============================================================
+\section{Project Management}
+% ============================================================
+
+This project was completed \textit{individually}, but planned and reasoned about as if delivered by a five-person cross-functional team (Data Eng, ML Eng, Backend, MLOps, PM). The clean mapping of roles onto module boundaries is itself evidence of a sound architecture.
+
+\begin{table}[H]
+\centering
+\caption{Phased delivery timeline (7 weeks + optional buffer)}
+\small
+\begin{tabularx}{\linewidth}{@{} l l L @{}}
+\toprule
+\textbf{Wk} & \textbf{Phase} & \textbf{Key deliverables / exit gate} \\
+\midrule
+1 & Scoping \& design & DESIGN\_BRIEF (verified ids/licenses), repo skeleton, success metrics, risk register \\
+1--2 & Data engineering & \texttt{download\_data.py}, \texttt{prepare\_splits.py} (seed=42, 80/10/10 + 5-fold), DATA\_CARD; no large data committed \\
+2--3 & Baselines (the floor) & TF-IDF + LogReg/SVC; cosine retrieval; baseline macro-F1 / NDCG@10 recorded as the bar to beat \\
+3--5 & Fine-tuning (H100) & ModernBERT-base$\rightarrow$large; \texttt{bge-base} bi-encoder; \texttt{bge-reranker} cross-encoder; beat floor by meaningful margin \\
+4--6 & Agent \& pipeline & \texttt{AgentState}, 5 tools, Rule + LLM orchestrators, decision policy; runs on CPU, zero paid API \\
+5--7 & API \& UI & FastAPI 7 endpoints, Gradio 2-tab demo, singletons; \texttt{/screen} 150--350\,ms, \texttt{/match} 100 $\approx$ 2--5\,s \\
+6--7 & Eval \& error analysis & baseline-vs-tuned tables, confusion matrix, length slices, SHAP, fairness/adverse-impact audit \\
+6--7 & MLOps \& deploy & Dockerfile, HF Space, revision-SHA pins, versioned thresholds, \texttt{/metrics} \\
+7 (8) & Docs \& report & MODEL\_CARD, README, this report, slides; reproducible from a clean clone \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A risk register tracks the load-bearing risks: R1 the undeclared license on dataset 1.2 (research-only; flag before redistribution), R3/R4 long-resume truncation and overfitting on $\sim$2.5k rows (ModernBERT long context, combined mild regularizers, 5-fold CV), R9 PII/fairness exposure (Presidio, bias-blind, Fairlearn audit, human-in-the-loop), and R11 the solo-project bus factor (everything reproducible from a clean clone, verified-id discipline).
+
+\textbf{Scaling reflection.} In a real team, the role/module map becomes the reviewer assignment; CI gates every PR (lint, type-check, tests, a \texttt{/screen} smoke run, and a fast eval slice that \emph{fails the build if macro-F1 regresses}); the model registry + \texttt{MODEL\_CONFIG} make promotion a tracked config change; and the PM-owned governance layer (license sign-off, enforced redaction/bias-blind tests, adverse-impact as a gating release metric) becomes non-negotiable because hiring is high-risk.
+
+% ============================================================
+\section{Ethics \& Responsible AI}
+% ============================================================
+
+\subsection{Who Benefits, Who Could Be Harmed}
+
+Recruiters benefit from faster, evidence-cited triage; qualified candidates are surfaced on merit; the organization gains an auditable, defensible trail. The \textbf{primary harm group} is candidates filtered out -- rejected via biased proxies (name, gender, school) or an unseen parsing failure -- and, at the population level, protected groups that a data-encoded bias could systematically under-rank \emph{at scale}. The whole responsible-AI design exists to protect that group.
+
+\subsection{Bias Sources and Mitigations}
+
+\begin{table}[H]
+\centering
+\caption{Bias risks and the concrete mitigation built into the system}
+\small
+\begin{tabularx}{\linewidth}{@{} L L @{}}
+\toprule
+\textbf{Risk} & \textbf{Mitigation} \\
+\midrule
+Name/gender/age/school proxies & \textbf{Bias-blind mode} (Presidio redaction strips these before scoring/LLM) \\
+Training-data imbalance & class-weighted loss + \textbf{macro-F1} headline (never accuracy); stratified 5-fold CV \\
+Automation bias & \texttt{REVIEW} for the ambiguous band; \textbf{never an irreversible auto-reject}; every output evidence-cited \\
+Disparate impact & \textbf{adverse-impact ratio} (4/5ths rule) as a \emph{gating} metric; Fairlearn/AIF360 audit \\
+Length/truncation bias & ModernBERT long context + length-stratified error analysis \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Fairness Evaluation}
+
+Because the datasets contain \textbf{no real demographic labels}, fairness is evaluated with three explicit surrogate strategies, and the report is explicit that surrogates \emph{bound but do not replace} a real applicant-flow audit:
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item \textbf{Observable slices}: macro-F1 within each of the 24 categories, within length buckets, and within fit labels.
+  \item \textbf{Counterfactual name-swap}: substitute names from demographic-associated banks while holding skills/experience identical; measure \emph{flip rate} (fraction of swaps that change the action) and \emph{score swing}. Mean flip rate $\approx$0 and 95th-percentile swing $\leq$0.02 is the target.
+  \item \textbf{Bias-blind A/B ablation}: recompute the parity table and flip rate under Raw vs Bias-blind text; success = redaction reduces flip rate and demographic-parity difference toward zero with negligible macro-F1 loss.
+\end{itemize}
+The legal test is the \textbf{four-fifths (80\%) rule}: $\text{AIR}(g) = \text{SR}(g) / \max_h \text{SR}(h)$, and a group failing $\text{AIR} < 0.80$ is a release blocker pending root-cause analysis. The fairness numbers (selection-rate parity, Raw-vs-Bias-blind ablation) are produced by the \texttt{analysis/fairness} module over the same pipeline the API serves; the headline fairness table is explicitly \textbf{projected/synthetic} until run on consented applicant-flow data.
+
+\subsection{Misuse Risks and Operating Principles}
+
+Foreseeable abuses and their structural safeguards: \emph{illegitimate auto-rejection} (no irreversible auto-reject; ambiguous band $\rightarrow$ REVIEW; human-in-the-loop is the documented mode); \emph{surveillance / function creep} (Presidio redaction, retention/auto-delete, encryption, zero-paid-API default, optional on-prem LLM); \emph{scraping / redistribution} (research-only posture; the undeclared-license dataset is flagged; auth + rate limiting); \emph{gaming the model} (semantic + ESCO canonicalisation, not substring); \emph{hidden admin access} (never hard-code credentials; secrets via env/secret store). The five operating principles: \textbf{assist, never auto-reject}; \textbf{measure fairness, don't assume it}; \textbf{explain in human terms}; \textbf{minimize and protect data}; and \textbf{stay contestable and auditable}.
+
+% ============================================================
+\section{Conclusion \& Future Work}
+% ============================================================
+
+\subsection{Summary}
+
+\begin{itemize}\setlength\itemsep{0.15em}
+  \item A complete, recruiter-facing NLP system: \texttt{parse $\rightarrow$ classify $\rightarrow$ extract $\rightarrow$ rank $\rightarrow$ gap $\rightarrow$ decide}, with training, evaluation, deployment, and monitoring.
+  \item A trainable core (ModernBERT classifier + \texttt{bge-base}/\texttt{bge-reranker} retrieve-then-rerank + jobbert skill extractor) measured against a mandatory TF-IDF + Logistic Regression floor; every neural component must earn its slot against a measured baseline.
+  \item A deterministic, auditable \textbf{agent} with five explicit decision points (D1--D5) that reasons over model outputs, defers to humans, and never auto-rejects irreversibly.
+  \item \textbf{Four deployment formats} (REST API, Gradio UI, CLI, async batch) plus Docker / HF Space packaging and a one-button H100 Colab autopilot, all CPU-runnable with zero paid API by default.
+  \item First-class privacy and fairness (Presidio redaction, bias-blind scoring, the 4/5ths adverse-impact gate, counterfactual name-swap testing) built for EU AI Act high-risk obligations.
+  \item All dataset IDs/schemas/splits/licenses and model IDs/param counts/architectures verified live on the HF Hub; the single license caveat (dataset 1.2) is flagged for research-only use.
+\end{itemize}
+
+\subsection{Future Work}
+
+\begin{enumerate}\setlength\itemsep{0.15em}
+  \item \textbf{Active learning} from the recruiter-feedback queue (the gold loop), prioritising low-confidence and near-threshold cases.
+  \item \textbf{Stronger long-context} retrieval (\texttt{BAAI/bge-m3} or \texttt{gte-large-en-v1.5}, 8192 ctx) for full-resume embedding.
+  \item \textbf{ESCO-linked skill taxonomy} end-to-end, with span $\rightarrow$ ESCO accuracy evaluated on \texttt{TechWolf/skill-extraction-tech}.
+  \item \textbf{Token-level explainability} (SHAP / integrated gradients) exposed via an \texttt{/explain} endpoint for HR contestability.
+  \item \textbf{Real adverse-impact audit} on consented applicant-flow data, replacing the synthetic fairness surrogates.
+  \item \textbf{Grafana drift dashboard} reading the JSONL prediction logs + canary A/B for new model versions with automatic rollback on slice-metric regression.
+\end{enumerate}
+
+% ============================================================
+\newpage
+\begin{thebibliography}{9}
+
+\bibitem{modernbert} Warner, B., et al. (2024). \textit{Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder} (ModernBERT). \url{https://huggingface.co/answerdotai/ModernBERT-base}
+
+\bibitem{bge} Xiao, S., et al. (2023). C-Pack / BGE: Packaged Resources to Advance General Chinese/English Embedding. \textit{BAAI}. \url{https://huggingface.co/BAAI/bge-base-en-v1.5}
+
+\bibitem{bgereranker} BAAI. (2024). \textit{bge-reranker-v2-m3}. \url{https://huggingface.co/BAAI/bge-reranker-v2-m3}
+
+\bibitem{skillspan} Zhang, M., Jensen, K., Sonniks, S., \& Plank, B. (2022). SkillSpan: Hard and Soft Skill Extraction from English Job Postings. \textit{NAACL 2022}, 4962--4984. \url{https://aclanthology.org/2022.naacl-main.366}
+
+\bibitem{jobbert} Zhang, M., et al. \textit{JobBERT skill / knowledge extraction}. \url{https://huggingface.co/jjzha/jobbert_skill_extraction}
+
+\bibitem{resumes} \textit{opensporks/resumes} (CC0-1.0). Hugging Face Datasets. \url{https://huggingface.co/datasets/opensporks/resumes}
+
+\bibitem{fitset} \textit{cnamuangtoun/resume-job-description-fit} (license undeclared; research-only). Hugging Face Datasets. \url{https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit}
+
+\bibitem{deberta} He, P., Liu, X., Gao, J., \& Chen, W. (2021). DeBERTa: Decoding-enhanced BERT with Disentangled Attention. \textit{ICLR 2021}.
+
+\bibitem{sbert} Reimers, N., \& Gurevych, I. (2019). Sentence-BERT. \textit{EMNLP 2019}; sentence-transformers library.
+
+\bibitem{fastapi} Ram\'irez, S. (2018). FastAPI. \url{https://fastapi.tiangolo.com/}
+
+\bibitem{huggingface} Wolf, T., et al. (2020). Transformers: State-of-the-Art Natural Language Processing. \textit{EMNLP 2020}.
+
+\bibitem{sklearn} Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. \textit{JMLR 12}.
+
+\bibitem{presidio} Microsoft. \textit{Presidio: Data Protection and De-identification SDK}. \url{https://github.com/microsoft/presidio}
+
+\bibitem{euaiact} European Union. (2024). \textit{Artificial Intelligence Act}, Annex III (employment, recruitment and selection -- high-risk).
+
+\end{thebibliography}
+
+\end{document}
