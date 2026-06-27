@@ -1,0 +1,19 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Fairness evaluation configuration (used by `resume-screener fairness`).
+# Real protected attributes are NOT present in the resume datasets, so fairness
+# is assessed via (a) counterfactual name-swap robustness and (b) slice metrics.
+# See docs/fairness_evaluation.md.
+# ─────────────────────────────────────────────────────────────────────────────
+counterfactual_names:
+  # Demographic-coded first names used ONLY to test prediction stability.
+  group_a: ["James", "Robert", "Michael", "William"]      # commonly male-coded
+  group_b: ["Mary", "Jennifer", "Linda", "Patricia"]      # commonly female-coded
+  group_c: ["Wei", "Mohammed", "Priya", "Diego"]          # commonly non-Anglo-coded
+
+length_buckets:
+  short_max_chars: 512
+  long_min_chars: 2000
+
+# Adverse-impact ("four-fifths") rule threshold: selection-rate ratio below this
+# across groups is flagged for review.
+adverse_impact_min_ratio: 0.8

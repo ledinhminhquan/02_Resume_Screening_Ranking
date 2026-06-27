@@ -1,0 +1,18 @@
+services:
+  resume-screener:
+    build: .
+    image: resume-screener:1.0.0
+    ports:
+      - "7860:7860"      # REST API + Gradio UI (UI at /ui, docs at /docs)
+    environment:
+      - RESUME_ARTIFACTS_DIR=/app/artifacts
+      - HF_HOME=/app/.cache/huggingface
+      # Enable the optional LLM brain by uncommenting and providing a key:
+      # - RESUME_LLM_API_KEY=${RESUME_LLM_API_KEY}
+    volumes:
+      - ./artifacts:/app/artifacts          # persist trained models + runs
+      - hf_cache:/app/.cache/huggingface     # persist HF downloads across restarts
+    restart: unless-stopped
+
+volumes:
+  hf_cache:

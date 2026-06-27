@@ -1,0 +1,23 @@
+Jane Doe
+Machine Learning Engineer
+
+Summary
+Machine Learning Engineer with 7 years of experience building and deploying
+production NLP systems. Specialised in transformer fine-tuning and low-latency
+model serving.
+
+Skills
+Python, PyTorch, TensorFlow, NLP, deep learning, machine learning, scikit-learn,
+Docker, Kubernetes, AWS, FastAPI, SQL, sentence-transformers.
+
+Experience
+Lead Machine Learning Engineer — 2019 to 2026
+- Fine-tuned transformer models for multi-class text classification (macro-F1 +0.15).
+- Built and deployed FastAPI inference microservices on AWS EKS (Kubernetes).
+- Set up drift monitoring and automated retraining pipelines.
+
+Machine Learning Engineer — 2017 to 2019
+- Built NLP pipelines with spaCy and PyTorch for entity extraction.
+
+Education
+M.Sc. Computer Science

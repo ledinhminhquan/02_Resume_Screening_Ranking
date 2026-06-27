@@ -1,0 +1,32 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Inference / serving configuration (resume-screener serve --config configs/infer.yaml)
+# Same schema as train.yaml; only the serving-relevant knobs differ.
+# ─────────────────────────────────────────────────────────────────────────────
+project_title: "Resume Screening & Ranking System"
+author: "Le Dinh Minh Quan"
+
+classifier:
+  model_name: "answerdotai/ModernBERT-base"
+  max_length: 1024
+
+ranker:
+  bi_encoder_model: "BAAI/bge-base-en-v1.5"
+  cross_encoder_model: "BAAI/bge-reranker-v2-m3"
+  use_cross_encoder_rerank: true
+
+skills:
+  skill_model: "jjzha/jobbert_skill_extraction"
+  knowledge_model: "jjzha/jobbert_knowledge_extraction"
+
+agent:
+  shortlist_threshold: 0.62
+  reject_threshold: 0.35
+  low_confidence_threshold: 0.45
+  critical_gap_severity: 0.7
+  orchestrator: "rule"           # set "llm" + export RESUME_LLM_API_KEY to enable the LLM brain
+
+serving:
+  threshold: 0.5
+  log_predictions: true
+  api_version: "1.0.0"
+  max_batch_resumes: 200

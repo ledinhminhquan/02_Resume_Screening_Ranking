@@ -1,0 +1,88 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Full configuration for TRAINING (resume-screener --config configs/train.yaml ...)
+# Loaded into resume_screener.config.AppConfig. Unknown keys are ignored;
+# missing sections fall back to dataclass defaults. Paths come from env vars
+# (RESUME_ARTIFACTS_DIR / RESUME_MODEL_DIR / RESUME_RUN_DIR), never hard-coded.
+# ─────────────────────────────────────────────────────────────────────────────
+project_title: "Resume Screening & Ranking System"
+author: "Le Dinh Minh Quan"
+
+data:
+  classification_dataset: "opensporks/resumes"
+  text_column: "Resume_str"
+  label_column: "Category"
+  matching_dataset: "cnamuangtoun/resume-job-description-fit"
+  matching_resume_column: "resume_text"
+  matching_jd_column: "job_description_text"
+  matching_label_column: "label"
+  skills_dataset: "jjzha/skillspan"
+  val_size: 0.1
+  test_size: 0.1
+  seed: 42
+  stratify: true
+  max_chars: 20000
+
+classifier:
+  # Default = ModernBERT-base (best accuracy/overfit trade-off on ~2.5k rows).
+  # Switch to "answerdotai/ModernBERT-large" for max capacity (see docs).
+  model_name: "answerdotai/ModernBERT-base"
+  max_length: 1024
+  num_train_epochs: 5.0
+  learning_rate: 2.0e-5
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 32
+  gradient_accumulation_steps: 1
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  label_smoothing_factor: 0.1
+  lr_scheduler_type: "linear"
+  early_stopping_patience: 3
+  metric_for_best_model: "eval_macro_f1"
+  greater_is_better: true
+  freeze_embeddings: true
+  freeze_bottom_layers: 6
+  layerwise_lr_decay: 0.0
+  use_class_weights: true
+  n_splits_cv: 5
+  bf16: true
+  fp16: false
+  gradient_checkpointing: false
+  torch_compile: false
+  attn_implementation: "sdpa"   # set to "flash_attention_2" if a wheel is installed
+  dataloader_num_workers: 2
+  seed: 42
+
+ranker:
+  bi_encoder_model: "BAAI/bge-base-en-v1.5"
+  cross_encoder_model: "BAAI/bge-reranker-v2-m3"
+  bi_encoder_fallback: "sentence-transformers/all-MiniLM-L6-v2"
+  cross_encoder_fallback: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+  max_length: 512
+  train_batch_size: 32
+  num_train_epochs: 2
+  learning_rate: 2.0e-5
+  warmup_ratio: 0.1
+  use_cross_encoder_rerank: true
+
+skills:
+  skill_model: "jjzha/jobbert_skill_extraction"
+  knowledge_model: "jjzha/jobbert_knowledge_extraction"
+  max_length: 256
+  aggregation: "simple"
+
+agent:
+  shortlist_threshold: 0.62
+  reject_threshold: 0.35
+  low_confidence_threshold: 0.45
+  max_clarifying_questions: 3
+  critical_gap_severity: 0.7
+  orchestrator: "rule"           # "rule" (default, no API) | "llm"
+  llm_provider: "anthropic"
+  llm_model: "claude-haiku-4-5-20251001"
+  llm_api_key_env: "RESUME_LLM_API_KEY"
+
+serving:
+  threshold: 0.5
+  log_predictions: true
+  api_version: "1.0.0"
+  max_batch_resumes: 200

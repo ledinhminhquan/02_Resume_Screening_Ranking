@@ -1,0 +1,17 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+artifacts/
+data/raw/
+data/processed/
+models/*/
+notebooks/.ipynb_checkpoints
+*.zip
+*.tar.gz
+docs/DESIGN_BRIEF.md
+.github

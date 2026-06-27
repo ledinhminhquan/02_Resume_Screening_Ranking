@@ -1,0 +1,20 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Agent decision policy — versioned configuration (policy@1.1).
+# These thresholds are the ONLY place the agent's behaviour is tuned; changing
+# them is a config change, not a code change (supports canary/rollback).
+# This is a partial config; load it as --config or merge the `agent:` block.
+# ─────────────────────────────────────────────────────────────────────────────
+agent:
+  # Decision thresholds on the fused 0..1 match score:
+  shortlist_threshold: 0.62      # >= and no critical gaps  -> SHORTLIST
+  reject_threshold: 0.35         # <                         -> REJECT (subject to human review)
+  # Confidence below which the agent asks clarifying questions instead of deciding:
+  low_confidence_threshold: 0.45
+  # Max clarifying questions returned to the recruiter:
+  max_clarifying_questions: 3
+  # A missing JD-required skill with severity >= this is "critical":
+  critical_gap_severity: 0.7
+  # Orchestrator brain:
+  orchestrator: "rule"           # "rule" = deterministic, zero API; "llm" = Anthropic-backed
+  llm_model: "claude-haiku-4-5-20251001"
+  llm_api_key_env: "RESUME_LLM_API_KEY"

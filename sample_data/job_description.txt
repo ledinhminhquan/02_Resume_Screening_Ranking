@@ -1,0 +1,13 @@
+Senior Machine Learning Engineer (NLP)
+
+We are hiring a Senior ML Engineer with 5+ years of experience to design and ship
+production NLP systems. You will fine-tune transformer models, build and deploy
+REST APIs, and own model monitoring and evaluation.
+
+Required skills: Python, PyTorch, machine learning, deep learning, NLP, Docker, AWS.
+Strong plus: transformers, FastAPI, Kubernetes, sentence-transformers, MLOps.
+
+Responsibilities:
+- Fine-tune and evaluate NLP models (classification, ranking, extraction).
+- Deploy low-latency inference services and monitor them in production.
+- Collaborate with data and platform teams on scalable pipelines.

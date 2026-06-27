@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resume-screener"
+version = "1.0.0"
+description = "Resume Screening & Ranking System — an end-to-end, agentic, production-oriented NLP system."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Le Dinh Minh Quan" }]
+keywords = ["nlp", "resume", "screening", "ranking", "transformers", "agent", "fastapi"]
+
+# Core deps: enough to import the package and run the rule-based agent + API +
+# TF-IDF baseline on a clean machine. Heavy ML libs live in the `ml` extra so we
+# never force a torch/CUDA version that conflicts with a managed environment
+# (e.g. Google Colab).
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "PyYAML>=6.0",
+  "scikit-learn>=1.3",
+  "joblib>=1.3",
+  "pydantic>=2.5",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.27",
+  "python-multipart>=0.0.9",
+  "pdfplumber>=0.11",
+  "python-docx>=1.1",
+]
+
+[project.optional-dependencies]
+ml = [
+  "torch>=2.2",
+  "transformers>=4.46",
+  "datasets>=2.20",
+  "accelerate>=0.34",
+  "sentence-transformers>=3.0",
+  "evaluate>=0.4",
+]
+parsing = ["PyMuPDF>=1.24"]
+report = ["reportlab>=4.1", "python-pptx>=0.6.23", "matplotlib>=3.8"]
+ui = ["gradio>=4.44"]
+tune = ["optuna>=3.6"]
+llm = ["anthropic>=0.39"]
+search = ["faiss-cpu>=1.8"]
+metrics = ["prometheus-client>=0.20"]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+all = [
+  "torch>=2.2", "transformers>=4.46", "datasets>=2.20", "accelerate>=0.34",
+  "sentence-transformers>=3.0", "evaluate>=0.4", "PyMuPDF>=1.24",
+  "reportlab>=4.1", "python-pptx>=0.6.23", "matplotlib>=3.8", "gradio>=4.44",
+  "optuna>=3.6", "anthropic>=0.39", "faiss-cpu>=1.8", "prometheus-client>=0.20",
+]
+
+[project.scripts]
+resume-screener = "resume_screener.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/<your-username>/resume-screener"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+resume_screener = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
